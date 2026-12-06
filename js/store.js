@@ -9,28 +9,31 @@
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
-  function loadLocal() {
+  /* js/config.js 기본값 위에 저장된 수정본(saved)을 덮어씀 — saved 가 없으면 기본값 */
+  function merge(saved) {
     const base = clone(window.SITE_CONFIG || {});
+    if (!saved) return base;
+    return {
+      ...base,
+      ...saved,
+      site: { ...base.site, ...(saved.site || {}) },
+      profile: {
+        ...base.profile,
+        ...(saved.profile || {}),
+        contact: { ...(base.profile || {}).contact, ...((saved.profile || {}).contact || {}) }
+      },
+      courses: Array.isArray(saved.courses) ? saved.courses : base.courses || []
+    };
+  }
+
+  function loadLocal() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        return {
-          ...base,
-          ...saved,
-          site: { ...base.site, ...(saved.site || {}) },
-          profile: {
-            ...base.profile,
-            ...(saved.profile || {}),
-            contact: { ...(base.profile || {}).contact, ...((saved.profile || {}).contact || {}) }
-          },
-          courses: Array.isArray(saved.courses) ? saved.courses : base.courses || []
-        };
-      }
+      if (raw) return merge(JSON.parse(raw));
     } catch (e) {
       console.warn("저장된 설정을 읽지 못했습니다.", e);
     }
-    return base;
+    return merge(null);
   }
   function saveLocal(cfg) { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); }
 
@@ -43,7 +46,11 @@
     await DB.saveConfig(cfg);
   }
   const cached = () => cache || loadLocal();
-  function reset() { localStorage.removeItem(STORE_KEY); }
+  /* 기본값으로 되돌리기 — 서버 DB 모드면 서버에 저장된 설정을 지움 */
+  async function reset() {
+    localStorage.removeItem(STORE_KEY);
+    if (window.DB && DB.mode === "server") await DB.saveConfig(null);
+  }
   const hasLocalChanges = () => !!localStorage.getItem(STORE_KEY);
 
   const sortCourses = (list) => [...list].sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99));
@@ -90,5 +97,5 @@
     };
   }
 
-  window.Store = { load, save, cached, loadLocal, saveLocal, reset, hasLocalChanges, publicCourses, sortCourses, findCourse, ops, ai, STORE_KEY };
+  window.Store = { load, save, cached, merge, loadLocal, saveLocal, reset, hasLocalChanges, publicCourses, sortCourses, findCourse, ops, ai, STORE_KEY };
 })();

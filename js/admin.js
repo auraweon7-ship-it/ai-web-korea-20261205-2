@@ -71,6 +71,7 @@
 
   function renderSaveState() {
     const el = document.getElementById("save-state");
+    if (DB.mode === "server") { el.textContent = "서버 DB 모드 · 설정 · 회원 · 수강 데이터가 서버(PostgreSQL)에 저장되어 모든 방문자에게 반영됩니다."; return; }
     el.innerHTML = (Store.hasLocalChanges()
       ? "로컬 데모 모드 · 수정 내용이 이 브라우저에 저장되어 있습니다. 모든 방문자에게 반영하려면 [설정 내보내기]로 js/config.js 를 교체하세요."
       : "로컬 데모 모드 · 현재 기본 설정(js/config.js)을 사용 중입니다.");
@@ -2236,9 +2237,9 @@
     const reset = panel.querySelector("#reset");
     if (reset)
       reset.addEventListener("click", async () => {
-        if (!(await ask("이 브라우저에 저장된 수정 내용을 모두 지우고 js/config.js 기본값으로 되돌릴까요?"))) return;
-        Store.reset();
-        cfg = Store.loadLocal();
+        if (!(await ask(DB.mode === "server" ? "서버에 저장된 설정을 지우고 js/config.js 기본값으로 되돌릴까요? (모든 방문자에게 반영됩니다)" : "이 브라우저에 저장된 수정 내용을 모두 지우고 js/config.js 기본값으로 되돌릴까요?"))) return;
+        try { await Store.reset(); } catch (e) { UI.toast(e.message, "error"); return; }
+        cfg = DB.mode === "server" ? Store.merge(null) : Store.loadLocal();
         UI.renderHeader(cfg, "admin");
         renderCourseList();
         renderSaveState();
@@ -2353,7 +2354,7 @@
     const box = document.createElement("div");
     box.className = "card admin-gate";
     box.innerHTML = `<h2 style="font-size:1.3rem;margin-top:0"><span class="t-emo" aria-hidden="true">🔐</span>관리자 모드</h2>
-      <p class="muted">관리자 비밀번호를 입력하세요. <small>(데이터는 이 브라우저에 저장됩니다.)</small></p>
+      <p class="muted">관리자 비밀번호를 입력하세요. <small>(${DB.mode === "server" ? "데이터는 서버 DB에 저장됩니다." : "데이터는 이 브라우저에 저장됩니다."})</small></p>
       <form id="gf" class="form-grid" style="grid-template-columns:1fr">
         <div class="field"><label for="g-pw">관리자 비밀번호</label><input id="g-pw" type="password" autocomplete="current-password" required></div>
         <p class="err" id="g-err" role="alert"></p>

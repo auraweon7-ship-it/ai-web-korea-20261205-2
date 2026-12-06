@@ -83,10 +83,13 @@ python server.py --lan
 
 | Variable | 내용 |
 |---|---|
+| `DATABASE_URL` | PostgreSQL 주소 — Railway Postgres 를 추가하고 `${{Postgres.DATABASE_URL}}` 로 연결. 있으면 회원 · 수강 · 출석 · 제출 · 게시판 · eBook · 교과목 설정을 **서버 DB**에 저장 |
 | `ADMIN_PASSWORD` | 관리자 비밀번호 (없으면 코드에 있는 기본 해시의 비밀번호) |
 | `ANTHROPIC_API_KEY` | Claude API 키 |
 | `OPENAI_API_KEY` | OpenAI API 키 (이미지 생성) |
 | `CLAUDE_MODEL` | (선택) Claude 모델 이름 |
+
+`DATABASE_URL` 이 있으면 `datastore.py` 가 표(`app_tables`)와 파일(`app_files`)을 만들고, 권한 검사(본인 데이터 · 수강생 · 관리자)도 서버가 합니다. 없으면 예전처럼 브라우저(localStorage)에 저장합니다. 로컬에서 시험할 때는 `DATABASE_URL=sqlite:///test.db` 도 됩니다.
 
 `server.py` 로 실행하면 관리자 비밀번호는 서버가 확인합니다. 브라우저 해시(`js/db.js`)는 서버 없이 정적 파일로 열었을 때만 씁니다.
 

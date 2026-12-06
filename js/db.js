@@ -93,6 +93,8 @@
       fail("관리자 비밀번호가 올바르지 않습니다.");
     }
     sessionStorage.setItem(ADMIN_KEY, "1");
+    // 서버 DB 에 아직 교과목 설정이 없으면 기본 설정(js/config.js)을 한 번 올려 둠 → 모든 방문자가 같은 설정을 봄
+    if (SRV && !srvConfigSaved) await saveConfigServer(Store.cached()).catch(() => {});
     return true;
   }
   async function adminLogout() { sessionStorage.removeItem(ADMIN_KEY); sessionStorage.removeItem(API_TOKEN); }
@@ -104,8 +106,12 @@
   let serverOk = null;
   async function localServer() {
     if (serverOk === null) {
-      try { const r = await fetch("/api/health", { cache: "no-store" }); serverOk = r.ok && (await r.json()).server === "local"; }
-      catch (e) { serverOk = false; }
+      try {
+        const r = await fetch("/api/health", { cache: "no-store" });
+        const j = r.ok ? await r.json() : {};
+        serverOk = j.server === "local";
+        SRV = serverOk && !!j.db;   // server.py 에 DATABASE_URL 이 설정되어 있으면 서버 DB 모드
+      } catch (e) { serverOk = false; }
     }
     return serverOk;
   }
@@ -578,9 +584,187 @@
     return { url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), path: "", demo: true, size: `${w}x${h}` };
   }
 
-  window.DB = {
-    mode: "local", live, init, currentUser, isAdmin, adminSession, adminLogin, adminLogout,
-    register, login, logout, updateProfile, loadConfig, saveConfig,
+  // =================================================================
+  // 서버 DB 모드 — server.py 에 DATABASE_URL(PostgreSQL) 이 설정된 경우
+  // 회원 · 수강 · 출석 · 제출 · 투표 · 게시판 · AI 결과 · eBook · 교과목 설정을 서버 DB 에 저장하고,
+  // 권한 검사도 서버가 합니다. 학생 로그인 토큰은 이 브라우저(localStorage)에만 둡니다.
+  // =================================================================
+  let SRV = false;
+  let srvConfigSaved = false;
+  const USER_TOKEN = "cjh-user-token";
+  async function dbCall(action, payload = {}) {
+    const r = await fetch("/api/db", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-User-Token": localStorage.getItem(USER_TOKEN) || "", "X-Admin-Token": sessionStorage.getItem(API_TOKEN) || "" },
+      body: JSON.stringify({ ...payload, action })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && j.error === "AUTH_REQUIRED") {
+      // 관리자 토큰이 만료됨 → 관리자 모드를 닫고 다시 로그인하게 함
+      if (adminSession()) {
+        sessionStorage.removeItem(ADMIN_KEY); sessionStorage.removeItem(API_TOKEN);
+        if (onAdminPage()) setTimeout(() => location.reload(), 800);
+        fail("관리자 로그인이 만료되었습니다. 관리자 비밀번호로 다시 로그인해 주세요.");
+      }
+      fail("관리자만 할 수 있습니다.");
+    }
+    if (!r.ok) fail(j.error || `서버 오류 (${r.status})`);
+    return j;
+  }
+  async function toB64(blob) {
+    const a = new Uint8Array(await blob.arrayBuffer());
+    let s = "";
+    for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function fromB64(j) {
+    const t = atob(j.data || "");
+    const a = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
+    return new File([a], j.name || "file", { type: j.type || "" });
+  }
+  async function saveConfigServer(cfg) {
+    await dbCall("config.save", { config: cfg });
+    srvConfigSaved = cfg != null;
+  }
+
+  const R = {
+    async init() {
+      if (!localStorage.getItem(USER_TOKEN)) { me = null; return me; }
+      try { me = (await dbCall("me")).user || null; } catch (e) { me = null; }
+      if (!me) localStorage.removeItem(USER_TOKEN);   // 만료 · 승인 취소된 계정
+      return me;
+    },
+    async register(info) {
+      const u = (await dbCall("register", { info })).user;
+      live.emit({ type: "member" });
+      return u;
+    },
+    async login(idOrEmail, password) {
+      const j = await dbCall("login", { id: String(idOrEmail || "").trim(), password });
+      localStorage.setItem(USER_TOKEN, j.token);
+      me = j.user;
+      live.emit({ type: "session" });
+      return me;
+    },
+    async logout() {
+      await dbCall("logout").catch(() => {});
+      localStorage.removeItem(USER_TOKEN);
+      me = null;
+      live.emit({ type: "session" });
+    },
+    async updateProfile(patch) { requireUser(); me = (await dbCall("updateProfile", { patch })).user; },
+    async listMembers() { return (await dbCall("listMembers")).members; },
+    async setMemberStatus(userId, status) { const j = await dbCall("setMemberStatus", { userId, status }); live.emit({ type: "member" }); return j.made; },
+    async updateMember(userId, patch) { await dbCall("updateMember", { userId, patch }); live.emit({ type: "member" }); },
+    async deleteMember(userId) { await dbCall("deleteMember", { userId }); live.emit({ type: "member" }); },
+    async loadConfig() {
+      const j = await dbCall("config.get");
+      srvConfigSaved = !!j.config;
+      return Store.merge(j.config);
+    },
+    saveConfig: saveConfigServer,
+    async enroll(courseId, form) { requireUser(); return (await dbCall("enroll", { courseId, form: { motivation: (form || {}).motivation || "" } })).enrollment; },
+    async myEnrollments() { return me ? (await dbCall("myEnrollments")).list : []; },
+    async enrollmentOf(courseId) { return (await R.myEnrollments()).find((e) => e.courseId === courseId) || null; },
+    async isEnrolled(courseId) { const e = await R.enrollmentOf(courseId); return !!e && e.status === "approved"; },
+    async seatCount(courseId) { return (await dbCall("seatCount", { courseId })).count; },
+    async roster(courseId) { return (await dbCall("roster", { courseId })).list; },
+    async setEnrollmentStatus(courseId, userId, status) { await dbCall("setEnrollmentStatus", { courseId, userId, status }); },
+    async cancelEnrollment(courseId, userId) { await dbCall("cancelEnrollment", { courseId, userId }); },
+    async hasCourseData(courseId) { return (await dbCall("hasCourseData", { courseId })).has; },
+    async checkIn(courseId) {
+      requireUser();
+      const c = cfgCourse(courseId);
+      const o = Store.ops(c);
+      const now = new Date();
+      const s = Sched.buildWeeks(c).flatMap((w) => w.sessions).find((x) => Sched.sessionState(x, o, now) === "open");
+      if (!s) fail("지금은 출석 체크 시간이 아닙니다.");
+      const status = now <= new Date(s.start.getTime() + o.lateAfter * 60000) ? "출석" : "지각";
+      const a = (await dbCall("checkIn", { courseId, week: s.week, date: s.date, status })).attendance;
+      live.emit({ type: "db" });
+      return a;
+    },
+    async myAttendance(courseId) { return me ? (await dbCall("myAttendance", { courseId })).list : []; },
+    async attendanceAll(courseId) { return (await dbCall("attendanceAll", { courseId })).list; },
+    async setAttendance(courseId, userId, week, date, status) { await dbCall("setAttendance", { courseId, userId, week, date, status }); },
+    async readNotices(courseId) { return me ? (await dbCall("readNotices", { courseId })).list : []; },
+    async markRead(courseId, noticeId) { if (me) await dbCall("markRead", { courseId, noticeId }); },
+    async submit(courseId, week, { files = [], checks, note, answer = "" }) {
+      requireUser();
+      const c = cfgCourse(courseId);
+      const w = Sched.buildWeeks(c).find((x) => x.week === week);
+      if (!w || !w.assignment) fail("과제가 없는 주차입니다.");
+      if (w.assignment.checklist.some((x, i) => x.required && !checks.includes(i))) fail("필수 자가 점검 기준을 모두 충족해야 제출할 수 있습니다.");
+      const isText = w.assignment.type === "text";
+      answer = String(answer || "").trim();
+      if (isText) {
+        const max = Number(w.assignment.maxChars) || 500;
+        if (!answer) fail("답을 작성해 주세요.");
+        if (answer.length > max) fail(`${max}자 이내로 작성해 주세요.`);
+        if (files.length > 5) fail("파일은 최대 5개까지입니다.");
+      } else {
+        if (!files.length) fail("파일을 1개 이상 첨부해 주세요.");
+        answer = "";
+      }
+      const late = !!(w.assignment.dueAt && new Date() > w.assignment.dueAt);
+      if (late && !Store.ops(c).allowLate) fail("마감된 과제입니다.");
+      const payload = [];
+      for (const f of files) payload.push({ name: f.name, type: f.type, data: await toB64(f) });
+      const sub = (await dbCall("submit", { courseId, week, files: payload, checks, note: note || "", answer, late })).submission;
+      live.emit({ type: "db" });
+      return sub;
+    },
+    async mySubmissions(courseId) { return me ? (await dbCall("mySubmissions", { courseId })).list : []; },
+    async submissionsAll(courseId) { return (await dbCall("submissionsAll", { courseId })).list; },
+    async fileUrl(meta) {
+      try { return URL.createObjectURL(fromB64(await dbCall("file", { id: meta.id }))); } catch (e) { return null; }
+    },
+    async fileBlob(meta) {
+      if (!isAdmin()) fail("관리자만 사용할 수 있습니다.");
+      try { return fromB64(await dbCall("file", { id: meta.id })); } catch (e) { return null; }
+    },
+    async listEbooks(courseId) { return (await dbCall("listEbooks", { courseId })).list; },
+    async saveEbook(courseId, week, blob, { title } = {}) {
+      if (!isAdmin()) fail("관리자만 사용할 수 있습니다.");
+      if (!blob || !blob.size) fail("eBook 파일이 비어 있습니다.");
+      if (blob.size > EBOOK_MAX) fail("eBook 파일이 너무 큽니다. (최대 60MB)");
+      const file = { name: (blob.name || `ebook-${week}.html`), type: blob.type || "text/html", data: await toB64(blob) };
+      const row = (await dbCall("saveEbook", { courseId, week: Number(week), title, file })).ebook;
+      live.emit({ type: "ebook", courseId });
+      return row;
+    },
+    async ebookBlob(courseId, id) { return fromB64(await dbCall("ebookFile", { courseId, id })); },
+    async deleteEbook(courseId, id) { await dbCall("deleteEbook", { courseId, id }); live.emit({ type: "ebook", courseId }); },
+    async vote(courseId, pollId, option) { requireUser(); await dbCall("vote", { courseId, pollId, option }); live.emit({ type: "vote", courseId, pollId }); },
+    async results(courseId, pollId, n) { return dbCall("results", { courseId, pollId, n }); },
+    async votesAll(courseId) { return (await dbCall("votesAll", { courseId })).list; },
+    async resetPoll(courseId, pollId) { await dbCall("resetPoll", { courseId, pollId }); live.emit({ type: "vote", courseId, pollId }); },
+    async listPosts(courseId, kind) { return (await dbCall("listPosts", { courseId, kind })).list; },
+    async createPost(courseId, { title, body, parentId, kind }) {
+      requireUser();
+      const p = (await dbCall("createPost", { courseId, title, body, parentId, kind })).post;
+      live.emit({ type: "post", courseId });
+      return p;
+    },
+    async deletePost(courseId, id) { await dbCall("deletePost", { courseId, id }); live.emit({ type: "post", courseId }); },
+    async submitWriting(courseId, { promptId, title, body }) {
+      requireUser();
+      const w = (await dbCall("submitWriting", { courseId, promptId, title, body })).writing;
+      live.emit({ type: "writing", courseId });
+      return w;
+    },
+    async myWritings(courseId) { return me ? (await dbCall("myWritings", { courseId })).list : []; },
+    async writingsAll(courseId) { return (await dbCall("writingsAll", { courseId })).list; },
+    async saveAIDraft(rec) { const r = (await dbCall("saveAIDraft", { rec })).rec; live.emit({ type: "ai", courseId: r.courseId }); return r; },
+    async listAI(courseId, kind) { return (await dbCall("listAI", { courseId, kind })).list; },
+    async reviewAI(id, { final, status }) { const r = (await dbCall("reviewAI", { id, final, status })).rec; live.emit({ type: "ai", courseId: r.courseId }); return r; },
+    async deleteAI(id) { await dbCall("deleteAI", { id }); live.emit({ type: "ai" }); }
+  };
+
+  // 로컬(브라우저 저장) 구현
+  const L = {
+    init, register, login, logout, updateProfile, loadConfig, saveConfig,
     listMembers, setMemberStatus, updateMember, deleteMember,
     enroll, enrollmentOf, myEnrollments, isEnrolled, seatCount, roster, setEnrollmentStatus, cancelEnrollment, hasCourseData,
     checkIn, myAttendance, attendanceAll, setAttendance, readNotices, markRead,
@@ -589,7 +773,16 @@
     vote, results, resetPoll, votesAll,
     listPosts, createPost, deletePost,
     submitWriting, myWritings, writingsAll,
-    saveAIDraft, listAI, reviewAI, deleteAI,
+    saveAIDraft, listAI, reviewAI, deleteAI
+  };
+  // 같은 이름으로 내보내되, 서버 DB 모드면 서버 구현을 씀 (init 에서 모드를 먼저 확인)
+  const pick = (k) => async (...a) => { if (k === "init") await localServer(); return (SRV ? R : L)[k](...a); };
+  const exported = Object.fromEntries(Object.keys(L).map((k) => [k, pick(k)]));
+
+  window.DB = {
+    get mode() { return SRV ? "server" : "local"; },
+    live, currentUser, isAdmin, adminSession, adminLogin, adminLogout,
+    ...exported,
     imageKeyStatus, setImageKey, deleteImageKey, generateImage, removeImage,
     claudeKeyStatus, setClaudeKey, deleteClaudeKey, claudeAnalyze,
     localServer, serverAuth, api

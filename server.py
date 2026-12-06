@@ -33,6 +33,8 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import datastore
+
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5510"))
 LAN = "--lan" in sys.argv[1:]
@@ -59,6 +61,8 @@ def _tok_hash(tok: str) -> str:
 
 
 def _load_sessions() -> None:
+    now = time.time()
+    TOKENS.update({k: float(v) for k, v in datastore.load_admin_tokens().items() if float(v) > now})
     try:
         data = json.loads(SESSION_FILE.read_text(encoding="utf-8"))
         now = time.time()
@@ -72,6 +76,7 @@ def _save_sessions() -> None:
         SECRET_DIR.mkdir(parents=True, exist_ok=True)
         now = time.time()
         live = {k: v for k, v in TOKENS.items() if v > now}
+        datastore.save_admin_tokens(live)
         tmp = SESSION_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(live), encoding="utf-8")
         os.replace(tmp, SESSION_FILE)
@@ -81,7 +86,7 @@ TOKEN_TTL = 12 * 3600
 HITS: dict[str, list[float]] = {}
 
 # 웹으로 내려주지 않을 파일 · 폴더
-BLOCKED = re.compile(r"^/(server\.py|\.|.*\.(py|pyc|env|toml|mjs)$)", re.I)
+BLOCKED = re.compile(r"^/(server\.py|\.|.*\.(py|pyc|env|toml|mjs|db|sqlite3?)$)", re.I)
 
 
 # ---------------------------------------------------------------- 비밀값 저장
@@ -342,7 +347,8 @@ class Handler(SimpleHTTPRequestHandler):
         if self._remote() and not REMOTE_GET.match(path):
             return self.send_error(403, "Quiz only")
         if path == "/api/health":
-            return self._json(200, {"ok": True, "server": "local", "features": ["live", "quiz_generate", "assignment_grade"]})
+            return self._json(200, {"ok": True, "server": "local", "features": ["live", "quiz_generate", "assignment_grade"],
+                                    "db": datastore.STORE.kind if datastore.STORE else None})
         query = self.path.split("?", 1)[1] if "?" in self.path else ""
         if ebook_tools.handle_get(self, path, query, rate_limit, ApiError):
             return None
@@ -385,11 +391,16 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > (300 if path == "/api/handoff" else 40) * 1024 * 1024:
+            if n > (300 if path == "/api/handoff" else 100 if path == "/api/db" else 40) * 1024 * 1024:
                 raise ApiError(413, "요청이 너무 큽니다.")
             body = json.loads(self.rfile.read(n) or b"{}") if n else {}
             if path == "/api/handoff":
                 return self._json(200, _handoff(body))
+            if path == "/api/db":
+                if body.get("action") in ("login", "register"):   # 비밀번호 대입 · 가입 남용 방지 (접속 주소별)
+                    ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+                    rate_limit(f"db-{body['action']}:{ip}", 30 if body["action"] == "login" else 10, 300)
+                return self._json(200, datastore.handle(body, self.headers, self._is_admin))
             if path == "/api/admin-login":
                 return self._json(200, admin_login(body))
             if path == "/api/image":
@@ -400,13 +411,20 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ApiError(404, "없는 경로입니다.")
             require_admin(self.headers)
             return self._json(200, fn(body))
-        except ApiError as e:
+        except (ApiError, datastore.DbError) as e:
             return self._json(e.status, {"error": str(e)})
         except json.JSONDecodeError:
             return self._json(400, {"error": "잘못된 요청입니다."})
         except Exception as e:  # noqa: BLE001
             sys.stderr.write(f"[api] 오류: {e!r}\n")
             return self._json(500, {"error": "서버 오류가 발생했습니다."})
+
+    def _is_admin(self) -> bool:
+        try:
+            require_admin(self.headers)
+            return True
+        except ApiError:
+            return False
 
     def _live_play(self):
         try:
@@ -433,6 +451,12 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    try:
+        if datastore.init():
+            print(f"서버 DB 사용: {datastore.STORE.kind} (회원 · 수강 · 제출 데이터를 DB에 저장)", flush=True)
+    except Exception as e:  # noqa: BLE001  DB 연결 실패는 배포 로그에 남기고 종료
+        print(f"서버 DB 연결 실패: {e!r}", flush=True)
+        sys.exit(1)
     _load_sessions()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     if CLOUD:
