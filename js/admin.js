@@ -1105,6 +1105,7 @@
     ["apply", "신청 내역"],
     ["roster", "명단 · 출석 · 과제"],
     ["grade", "주차별 과제"],
+    ["livequiz", "주차별 퀴즈 결과"],
     ["review", "AI 검토"]
   ];
   const STEPS = [
@@ -1140,7 +1141,7 @@
       renderCourse();
     };
     const sp = panel.querySelector("#sub-panel");
-    const fn = ({ basic: subBasic, ops: subOps, notice: subNotice, poll: subPoll, popup: subPopup, ai: subAI, apply: subApply, roster: subRoster, grade: subGrade, review: subReview })[sub];
+    const fn = ({ basic: subBasic, ops: subOps, notice: subNotice, poll: subPoll, popup: subPopup, ai: subAI, apply: subApply, roster: subRoster, grade: subGrade, livequiz: subLiveQuiz, review: subReview })[sub];
     Promise.resolve(fn(sp, c, prefill)).catch((e) => { console.error(e); sp.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
   }
 
@@ -1531,7 +1532,7 @@
       const saved = c.liveQuizzes || [];
       box.innerHTML = `
         <h3 class="form-h">⚡ 실시간 퀴즈 <span class="badge badge-violet">Kahoot 형식</span></h3>
-        <p class="muted" style="margin-top:0">주차와 문항 수를 고르면 AI가 그 주 강의 내용으로 4지선다 문항을 만듭니다. 문항을 고친 뒤 <b>퀴즈 시작</b>을 누르면 QR 코드가 뜨고, 학생은 휴대폰으로 <b>성명 · 학번</b>을 입력해 입장합니다. 빨리 맞힐수록 점수가 높습니다.</p>
+        <p class="muted" style="margin-top:0">주차와 문항 수를 고르면 AI가 그 주 강의 내용으로 4지선다 문항을 만듭니다. 문항을 고친 뒤 <b>퀴즈 시작</b>을 누르면 QR 코드가 뜨고, 학생은 휴대폰으로 <b>성명 · 학번</b>을 입력해 입장합니다. 정답은 문항당 1점이고, 점수가 같으면 빨리 맞힌 학생이 앞섭니다.</p>
         <div class="lq-form">
           <label>주차<select id="lq-week">${weeks.map((w) => `<option value="${w.week}" ${w.week === sel.week ? "selected" : ""}>${w.week}주차${w.title ? ` · ${esc(w.title)}` : ""}</option>`).join("")}</select></label>
           <label>문항 수<select id="lq-n">${[3, 5, 10, 15].map((n) => `<option value="${n}" ${n === sel.n ? "selected" : ""}>${n}문항</option>`).join("")}</select></label>
@@ -1823,6 +1824,131 @@
       const a = document.createElement("a");
       a.href = url; a.download = f.name; a.target = "_blank"; a.rel = "noopener";
       document.body.appendChild(a); a.click(); a.remove();
+    }));
+  }
+
+  // ---------- 주차별 실시간 퀴즈 결과 (성적 반영용) ----------
+  let lqMode = "best";
+  async function subLiveQuiz(sp, c) {
+    const all = await DB.roster(c.id);
+    const roster = all.filter((r) => r.status === "approved");
+    const results = (c.liveQuizResults || []).slice().sort((a, b) => (a.week - b.week) || String(a.date).localeCompare(String(b.date)));
+    if (!results.length) {
+      sp.innerHTML = `<p class="muted">저장된 실시간 퀴즈 결과가 없습니다. ‘투표 · 퀴즈’ 탭에서 퀴즈를 진행한 뒤 마지막 화면의 <b>결과 저장</b>을 누르면 여기에 주차별로 모입니다.</p>`;
+      return;
+    }
+    const norm = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+    const used = results.filter((r) => !r.excluded);
+    const weeks = [...new Set(used.map((r) => r.week))].sort((a, b) => a - b);
+
+    // 학생 목록: 승인된 수강생 + 명단에 없는 참여자(학번 기준)
+    const people = roster.map((r) => ({ key: norm(r.user.studentId) || "u:" + r.userId, name: r.user.name, studentId: r.user.studentId || "", inRoster: true }));
+    const known = new Set(people.map((p) => p.key));
+    used.forEach((r) => r.players.forEach((p) => {
+      const k = norm(p.studentId) || "n:" + norm(p.name);
+      if (!known.has(k)) { known.add(k); people.push({ key: k, name: p.name, studentId: p.studentId || "", inRoster: false }); }
+    }));
+    const keyOf = (p) => norm(p.studentId) || "n:" + norm(p.name);
+
+    // 주차 점수: 같은 주차에 여러 번 진행했으면 최고(best) · 합산(sum) · 최근(last)
+    function weekScore(person, week) {
+      const rs = used.filter((r) => r.week === week);
+      const hits = rs.map((r) => ({ r, p: r.players.find((p) => keyOf(p) === person.key) }));
+      const maxOf = lqMode === "sum" ? rs.reduce((n, r) => n + r.total, 0) : lqMode === "last" ? rs[rs.length - 1].total : Math.max(...rs.map((r) => r.total));
+      const got = hits.filter((h) => h.p);
+      if (!got.length) return { score: null, max: maxOf };
+      let score;
+      if (lqMode === "sum") score = got.reduce((n, h) => n + h.p.correct, 0);
+      else if (lqMode === "last") { const h = hits[hits.length - 1]; score = h.p ? h.p.correct : 0; }
+      else score = Math.max(...got.map((h) => h.p.correct));
+      return { score, max: maxOf };
+    }
+    const rows = people.map((p) => {
+      const cells = weeks.map((w) => weekScore(p, w));
+      const sum = cells.reduce((n, x) => n + (x.score || 0), 0);
+      const max = cells.reduce((n, x) => n + x.max, 0);
+      const joined = cells.filter((x) => x.score != null).length;
+      return { p, cells, sum, max, joined, pct: max ? Math.round((sum / max) * 1000) / 10 : 0 };
+    });
+    const avgPct = rows.length ? (rows.reduce((n, r) => n + r.pct, 0) / rows.length).toFixed(1) : "-";
+    const fmtD = (d) => (Sched.fmtDateTime ? Sched.fmtDateTime(new Date(d)) : String(d).slice(0, 16));
+
+    sp.innerHTML = `
+      <p class="muted" style="margin-top:0">‘투표 · 퀴즈’ 탭에서 진행 · 저장한 실시간 퀴즈 결과를 주차별로 모았습니다. 점수는 <b>정답 수(문항당 1점)</b>이며, 학번으로 수강생 명단과 맞춥니다. 과제 점수와 함께 성적에 반영할 때 <b>엑셀 내보내기</b>를 쓰세요.</p>
+      <div class="stat-grid" style="margin:14px 0">
+        <div class="card card-sm stat-card"><div class="stat-value">${weeks.length}</div><div class="stat-label">반영 주차</div></div>
+        <div class="card card-sm stat-card"><div class="stat-value">${used.length}<small style="font-size:.5em">/${results.length}</small></div><div class="stat-label">반영 퀴즈 / 전체</div></div>
+        <div class="card card-sm stat-card"><div class="stat-value">${roster.length}</div><div class="stat-label">수강생</div></div>
+        <div class="card card-sm stat-card"><div class="stat-value">${avgPct}${avgPct === "-" ? "" : '<small style="font-size:.5em">%</small>'}</div><div class="stat-label">평균 득점률</div></div>
+      </div>
+      <div class="grade-bar">
+        <label>같은 주차에 여러 번 진행한 경우
+          <select id="lqr-mode">${[["best", "가장 높은 점수"], ["last", "마지막 퀴즈 점수"], ["sum", "모두 합산"]].map(([k, l]) => `<option value="${k}" ${k === lqMode ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <button type="button" class="btn btn-primary btn-sm" id="lqr-x">엑셀 내보내기 (성적용)</button>
+      </div>
+      ${weeks.length ? `<div class="table-wrap"><table class="tbl tbl-att lqr-tbl">
+        <thead><tr><th>이름</th><th>학번</th>${weeks.map((w) => `<th>${w}주차</th>`).join("")}<th>참여</th><th>합계</th><th>득점률</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr${r.p.inRoster ? "" : ' class="is-missing"'}>
+          <td>${esc(r.p.name)}${r.p.inRoster ? "" : ' <span class="badge badge-pink" title="승인된 수강생 명단에서 같은 학번을 찾지 못했습니다">명단 외</span>'}</td>
+          <td><small>${esc(r.p.studentId)}</small></td>
+          ${r.cells.map((x) => `<td>${x.score == null ? '<span class="muted">-</span>' : `<b>${x.score}</b><small class="muted">/${x.max}</small>`}</td>`).join("")}
+          <td>${r.joined}/${weeks.length}</td><td><b>${r.sum}</b><small class="muted">/${r.max}</small></td><td>${r.pct}%</td>
+        </tr>`).join("")}</tbody></table></div>` : `<p class="muted">성적 반영으로 표시된 결과가 없습니다.</p>`}
+      <h4 class="lq-h4">주차별 퀴즈 기록</h4>
+      ${results.map((r) => {
+        const avg = r.players.length ? (r.players.reduce((n, p) => n + p.correct, 0) / r.players.length).toFixed(1) : "-";
+        return `<div class="lq-res${r.excluded ? " is-off" : ""}">
+          <div><b>${r.week}주차</b> · ${esc(r.title)} <span class="muted">· ${esc(fmtD(r.date))} · ${r.players.length}명 참여 · ${r.total}문항 · 평균 ${avg}점</span>
+            ${r.excluded ? ' <span class="badge badge-gray">성적 제외</span>' : ""}</div>
+          <div class="row-actions">
+            <label class="muted" style="font-size:.86rem"><input type="checkbox" data-inc="${esc(r.id)}" ${r.excluded ? "" : "checked"}> 성적 반영</label>
+            <select data-wk="${esc(r.id)}" aria-label="주차 바꾸기">${Array.from({ length: Math.max(16, r.week) }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === r.week ? "selected" : ""}>${n}주차</option>`).join("")}</select>
+            <button type="button" class="btn btn-ghost btn-sm" data-one="${esc(r.id)}">상세</button>
+            <button type="button" class="btn btn-danger btn-sm" data-del="${esc(r.id)}">삭제</button>
+          </div>
+          <div class="lqr-detail" id="lqr-d-${esc(r.id)}" hidden></div>
+        </div>`;
+      }).join("")}`;
+
+    const find = (id) => (c.liveQuizResults || []).find((x) => x.id === id);
+    const redraw = () => subLiveQuiz(sp, c);
+    sp.querySelector("#lqr-mode").onchange = (e) => { lqMode = e.target.value; redraw(); };
+    sp.querySelector("#lqr-x").onclick = () => {
+      const modeL = { best: "최고 점수", last: "마지막 점수", sum: "합산" }[lqMode];
+      const head = ["성명", "학번", "명단"].concat(weeks.map((w) => `${w}주차`), ["참여 주차", "합계", "만점", "득점률(%)"]);
+      const body = rows.map((r) => [r.p.name, r.p.studentId, r.p.inRoster ? "수강생" : "명단 외"].concat(r.cells.map((x) => (x.score == null ? "" : x.score)), [r.joined, r.sum, r.max, r.pct]));
+      const maxRow = ["(주차 만점)", "", ""].concat(weeks.map((w) => weekScore({ key: "\u0000" }, w).max), ["", "", "", ""]);
+      const log = [["주차", "제목", "일시", "참여", "문항", "성적 반영"]].concat(results.map((r) => [r.week, r.title, String(r.date).slice(0, 16).replace("T", " "), r.players.length, r.total, r.excluded ? "제외" : "반영"]));
+      const detail = [["주차", "제목", "순위", "성명", "학번", "정답 수", "문항"]];
+      results.forEach((r) => r.players.forEach((p) => detail.push([r.week, r.title, p.rank, p.name, p.studentId, p.correct, r.total])));
+      XLSX.download(`${c.id}_실시간퀴즈_주차별성적_${Sched.ymd(new Date())}.xlsx`, [
+        { name: "주차별 점수", rows: [head].concat(body, [maxRow], [[`같은 주차 여러 번: ${modeL}`]]) },
+        { name: "퀴즈 기록", rows: log },
+        { name: "전체 응답", rows: detail }
+      ]);
+    };
+    sp.querySelectorAll("[data-inc]").forEach((b) => (b.onchange = async () => {
+      const r = find(b.dataset.inc); if (!r) return;
+      if (b.checked) delete r.excluded; else r.excluded = true;
+      if (await persist(b.checked ? "성적에 반영합니다." : "성적에서 제외했습니다.")) redraw();
+    }));
+    sp.querySelectorAll("[data-wk]").forEach((s) => (s.onchange = async () => {
+      const r = find(s.dataset.wk); if (!r) return;
+      r.week = Number(s.value);
+      if (await persist(`${r.week}주차로 옮겼습니다.`)) redraw();
+    }));
+    sp.querySelectorAll("[data-one]").forEach((b) => (b.onclick = () => {
+      const r = find(b.dataset.one), box = sp.querySelector(`#lqr-d-${CSS.escape(b.dataset.one)}`);
+      if (!r || !box) return;
+      if (!box.hidden) { box.hidden = true; b.textContent = "상세"; return; }
+      box.innerHTML = r.players.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>순위</th><th>성명</th><th>학번</th><th>정답</th></tr></thead><tbody>${r.players.map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${esc(p.studentId || "")}</td><td>${p.correct}/${r.total}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">참여자 없음</p>`;
+      box.hidden = false; b.textContent = "접기";
+    }));
+    sp.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+      const r = find(b.dataset.del); if (!r) return;
+      if (!(await ask(`${r.week}주차 ‘${r.title}’ 결과(${r.players.length}명)를 삭제할까요?\n삭제하면 되돌릴 수 없습니다. 필요하면 먼저 엑셀로 내보내세요.`, { title: "퀴즈 결과 삭제", ok: "삭제" }))) return;
+      c.liveQuizResults = (c.liveQuizResults || []).filter((x) => x.id !== r.id);
+      if (await persist("퀴즈 결과를 삭제했습니다.")) redraw();
     }));
   }
 

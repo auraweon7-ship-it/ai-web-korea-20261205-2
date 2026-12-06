@@ -106,7 +106,7 @@
       app.innerHTML = `${bar(s)}
         <section class="qz-card qz-result ${ok ? "is-ok" : "is-no"}">
           <h2>${ok ? "정답!" : m ? "아쉬워요" : "시간 초과"}</h2>
-          ${ok ? `<p class="qz-plus">+${m.points.toLocaleString()}</p>` : ""}
+          ${ok ? `<p class="qz-plus">+${m.points.toLocaleString()}점</p>` : ""}
           <p class="qz-ans">정답: <span style="--c:${LiveAPI.COLORS[s.answer]}">${LiveAPI.SHAPES[s.answer]}</span> ${esc(s.question.options[s.answer])}</p>
           ${s.explain ? `<p class="qz-exp">${esc(s.explain)}</p>` : ""}
           <p class="qz-rank">지금 <b>${s.rank}위</b> / ${s.playerCount}명 · 총 ${s.score.toLocaleString()}점</p>
