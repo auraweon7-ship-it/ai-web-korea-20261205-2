@@ -77,6 +77,19 @@ python server.py --lan
 
 관리자 화면에 저장한 키가 우선이고, 없을 때만 환경변수 `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` 를 씁니다.
 
+### 5. 클라우드 배포 (Railway 등)
+
+`Procfile`(`python server.py --cloud`)로 시작합니다. 서비스 Variables 에 다음을 넣습니다.
+
+| Variable | 내용 |
+|---|---|
+| `ADMIN_PASSWORD` | 관리자 비밀번호 (없으면 코드에 있는 기본 해시의 비밀번호) |
+| `ANTHROPIC_API_KEY` | Claude API 키 |
+| `OPENAI_API_KEY` | OpenAI API 키 (이미지 생성) |
+| `CLAUDE_MODEL` | (선택) Claude 모델 이름 |
+
+`server.py` 로 실행하면 관리자 비밀번호는 서버가 확인합니다. 브라우저 해시(`js/db.js`)는 서버 없이 정적 파일로 열었을 때만 씁니다.
+
 ---
 
 ## 구조

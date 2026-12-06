@@ -45,7 +45,9 @@ SECRET_DIR = Path.home() / ".cjh-course-platform"
 SECRET_FILE = SECRET_DIR / "secrets.json"
 GEN_DIR = ROOT / "assets" / "generated"
 
-# 브라우저(js/db.js)와 같은 관리자 비밀번호 해시 (PBKDF2-SHA256, 150000회)
+# 관리자 비밀번호: 환경변수 ADMIN_PASSWORD 가 있으면 그 값을 쓰고(Railway Variables 등),
+# 없으면 아래 해시(브라우저 js/db.js 와 같은 값, PBKDF2-SHA256 150000회)로 확인합니다.
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SALT = "cjh-admin-v1:aaa15a61085d8e4e"
 ADMIN_HASH = "2c180fa30a54bf8b8b52dae0b0f1e1854d1ed18ffd801d51f57a1afd43d2d6dc"
 TOKENS: dict[str, float] = {}          # 토큰 해시 → 만료 시각 (sessions.json 에도 보관 → 서버를 다시 켜도 유지)
@@ -232,8 +234,12 @@ def api_images(body: dict) -> dict:
 def admin_login(body: dict) -> dict:
     rate_limit("login", 10, 300)
     pw = str(body.get("password") or "")
-    h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), ADMIN_SALT.encode("utf-8"), 150000).hex()
-    if not hmac.compare_digest(h, ADMIN_HASH):
+    if ADMIN_PASSWORD:
+        ok = hmac.compare_digest(pw.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8"))
+    else:
+        h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), ADMIN_SALT.encode("utf-8"), 150000).hex()
+        ok = hmac.compare_digest(h, ADMIN_HASH)
+    if not ok:
         raise ApiError(401, "관리자 비밀번호가 올바르지 않습니다.")
     token = secrets.token_urlsafe(32)
     TOKENS[_tok_hash(token)] = time.time() + TOKEN_TTL

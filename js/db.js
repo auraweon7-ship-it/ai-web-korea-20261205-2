@@ -74,8 +74,9 @@
   // 데모 관리자 권한은 관리자 화면(admin.html)에서만 유효 — 같은 탭의 학생 화면에는 적용되지 않음
   const onAdminPage = () => /admin\.html$/.test(location.pathname);
   const isAdmin = () => onAdminPage() && sessionStorage.getItem(ADMIN_KEY) === "1";
-  /* 관리자 비밀번호 확인 — 코드에는 평문이 아니라 PBKDF2 해시만 있습니다.
-     (브라우저에서 확인하므로 강한 보안 수단은 아닙니다. server.py 는 같은 비밀번호로 관리자 토큰을 따로 발급합니다.) */
+  /* 관리자 비밀번호 확인
+     · server.py 로 실행 중이면 서버가 확인합니다(환경변수 ADMIN_PASSWORD 가 있으면 그 값, 없으면 server.py 의 해시).
+     · 서버 없이 정적 파일로 연 경우에만 아래 PBKDF2 해시로 브라우저에서 확인합니다(강한 보안 수단은 아님). */
   const ADMIN_SALT = "cjh-admin-v1:aaa15a61085d8e4e";
   const ADMIN_HASH = "2c180fa30a54bf8b8b52dae0b0f1e1854d1ed18ffd801d51f57a1afd43d2d6dc";
   async function pbkdf2(pw, salt) {
@@ -85,10 +86,13 @@
     return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   async function adminLogin(password) {
-    if ((await pbkdf2(String(password || ""), ADMIN_SALT)) !== ADMIN_HASH) fail("관리자 비밀번호가 올바르지 않습니다.");
+    if (await localServer()) {
+      // 서버가 비밀번호를 확인하고 관리자 토큰을 발급 (API 키 저장 · AI 호출에 사용). 실패하면 여기서 오류
+      await serverAuth(String(password || ""));
+    } else if ((await pbkdf2(String(password || ""), ADMIN_SALT)) !== ADMIN_HASH) {
+      fail("관리자 비밀번호가 올바르지 않습니다.");
+    }
     sessionStorage.setItem(ADMIN_KEY, "1");
-    // 로컬 서버(server.py)로 실행 중이면 서버용 관리자 토큰도 받아 둠 (API 키 저장 · AI 호출에 사용)
-    if (await localServer()) await serverAuth(password).catch(() => {});
     return true;
   }
   async function adminLogout() { sessionStorage.removeItem(ADMIN_KEY); sessionStorage.removeItem(API_TOKEN); }
