@@ -1278,7 +1278,7 @@
           <h3>주차별 내용 · 과제</h3>
           <div class="wp-tool">
             <p style="margin:0"><b>강의 내용으로 과제 구체화</b> — 주차 주제 · 학습 내용에 맞춰 과제를 채웁니다. 아래 주차는 <b>파일 제출 과제</b>, 나머지 주차는 강의 주제 질문에 <b>500자 이내 글</b>로 답하는 과제가 됩니다. (‘이 주는 과제 없음’ 주차는 건너뜀)</p>
-            <div class="wp-row"><label for="wp-files">파일 제출 주차</label><input id="wp-files" value="8, 15" placeholder="예: 8, 15"><label class="check"><input type="checkbox" id="wp-over"><span>직접 쓴 과제도 덮어쓰기</span></label><button type="button" class="btn btn-ghost btn-sm" id="wp-apply">적용 미리보기</button></div>
+            <div class="wp-row"><label for="wp-files">파일 제출 주차</label><input id="wp-files" value="${esc(Sched.fileWeeks(c).join(", "))}" placeholder="예: 8, 15"><label class="check"><input type="checkbox" id="wp-over"><span>직접 쓴 과제도 덮어쓰기</span></label><button type="button" class="btn btn-ghost btn-sm" id="wp-apply">적용 미리보기</button></div>
           </div>
           <p class="muted" style="margin:0;font-size:.86rem">자가 점검 기준은 한 줄에 하나씩, <b>필수</b> 기준은 앞에 <code>*</code>를 붙입니다. 마감을 비우면 해당 주 마지막 수업 6일 뒤 23:59로 정해집니다.</p>
         </div>
@@ -1287,6 +1287,7 @@
             const p = weekly[w.week] || {};
             const a = p.assignment || {};
             const k = w.week;
+            const isFileWk = Sched.fileWeeks(c).includes(k);
             const dates = w.sessions.map((s) => `${s.start.getMonth() + 1}/${s.start.getDate()}(${Sched.DAYS[s.start.getDay()]})${s.cancelled ? " 휴강" : ""}`).join(", ");
             return `<details class="wk-edit" ${k === 1 ? "open" : ""}>
               <summary><b>${k}주차</b> <span>${esc(p.title || "")}</span> <small class="muted">${dates}</small> ${a.none ? '<span class="badge badge-gray">과제 없음</span>' : a.title ? '<span class="badge badge-pink">주차 과제</span>' : w.assignment ? '<span class="badge badge-violet">매주 과제</span>' : ""}</summary>
@@ -1296,11 +1297,10 @@
                 ${field(`w${k}_video`, "참고 영상 URL", p.video, { ph: "https://youtu.be/..." })}
                 ${field(`w${k}_place`, "장소 변경", p.place, { hint: "비우면 기본 강의실" })}
                 <div class="field full"><label class="switch"><input type="checkbox" name="w${k}_none" ${a.none ? "checked" : ""}><span class="track"></span><span>이 주는 과제 없음</span></label></div>
-                <div class="field"><label for="w${k}_atype">제출 방식</label><select id="w${k}_atype" name="w${k}_atype" class="js-atype" data-k="${k}"><option value="file" ${a.type !== "text" ? "selected" : ""}>파일 제출 과제</option><option value="text" ${a.type === "text" ? "selected" : ""}>글쓰기 (주제 질문에 답)</option></select></div>
-                ${field(`w${k}_amax`, "글자 수 한도", a.type === "text" ? a.maxChars || 500 : 500, { type: "number", hint: "글쓰기 과제 · 기본 500자" })}
+                <div class="field"><label for="w${k}_atype">제출 방식 <span class="hint">파일 제출 주차 설정으로 정해짐</span></label><select id="w${k}_atype" name="w${k}_atype" class="js-atype" data-k="${k}" disabled><option value="file" ${isFileWk ? "selected" : ""}>파일 제출 과제</option><option value="text" ${isFileWk ? "" : "selected"}>글쓰기 (주제 질문에 500자 이내)</option></select></div>
                 ${field(`w${k}_atitle`, "과제명", a.title, { hint: "비우면 공통 매주 과제", ph: w.assignment && w.assignment.auto ? w.assignment.title : "" })}
                 ${field(`w${k}_adue`, "마감", a.due, { type: "datetime-local" })}
-                ${field(`w${k}_aq`, "주제 질문", a.question, { area: true, full: true, rows: 3, hint: "글쓰기 과제에서 학생에게 보여 줄 질문", ph: "예: 이번 주에 배운 ○○ 개념을 실제 수업 장면에 적용한다면?" })}
+                ${field(`w${k}_aq`, "주제 질문", a.question, { area: true, full: true, rows: 3, hint: "학생에게 보여 줄 질문 · 비우면 주제에 맞춰 자동 작성", ph: !isFileWk && w.assignment ? w.assignment.question : "예: 이번 주에 배운 ○○ 개념을 실제 수업 장면에 적용한다면?" })}
                 ${field(`w${k}_adesc`, "과제 설명", a.desc, { area: true, full: true, rows: 3 })}
                 ${field(`w${k}_accept`, "허용 파일 형식", a.accept, { ph: ".pdf,.docx,.hwp,.pptx (비우면 제한 없음)" })}
                 ${field(`w${k}_check`, "자가 점검 기준", ckToText(a.checklist), { area: true, full: true, rows: 3, ph: "* 분량 A4 2쪽 이상\n* 참고문헌 APA 양식\n동료 피드백 반영" })}
@@ -1315,7 +1315,7 @@
     // 제출 방식에 따라 '주제 질문 · 글자 수' 또는 '허용 파일 형식' 칸만 보이기
     const syncType = (sel) => {
       const k = sel.dataset.k, text = sel.value === "text";
-      [`w${k}_aq`, `w${k}_amax`].forEach((n) => { const el = f.elements[n]; if (el) el.closest(".field").hidden = !text; });
+      [`w${k}_aq`].forEach((n) => { const el = f.elements[n]; if (el) el.closest(".field").hidden = !text; });
       const acc = f.elements[`w${k}_accept`]; if (acc) acc.closest(".field").hidden = text;
     };
     f.querySelectorAll(".js-atype").forEach((sel) => { syncType(sel); sel.addEventListener("change", () => syncType(sel)); });
@@ -1327,6 +1327,7 @@
       const list = changed.map((x) => `${x.week}주차 ${x.title || ""} → ${x.type === "file" ? "파일 제출 과제" : "주제 질문 글쓰기(500자)"}`).join("\n");
       if (!(await ask(`다음 ${changed.length}개 주차의 과제를 강의 내용에 맞춰 바꾸고 저장할까요?\n(예시 문구로 된 학습 내용도 구체적인 내용으로 바뀝니다)\n\n${list}`))) return;
       c.weekly = next;
+      c.assignFileWeeks = fileWeeks;
       await persist(`${changed.length}개 주차 과제를 구체화했습니다. 주차를 펼쳐 확인 · 수정하세요.`);
       renderCourse();
     };
@@ -1354,12 +1355,12 @@
         weekly2[k] = {
           title: v(`w${k}_title`), content: f.elements[`w${k}_content`].value.trim(), video: v(`w${k}_video`), place: v(`w${k}_place`),
           assignment: (() => {
-            const type = v(`w${k}_atype`) === "text" ? "text" : "file";
+            const type = Sched.fileWeeks(c).includes(k) ? "file" : "text";
             return {
               none: !!(f.elements[`w${k}_none`] && f.elements[`w${k}_none`].checked), type,
               title: v(`w${k}_atitle`), due: v(`w${k}_adue`), desc: f.elements[`w${k}_adesc`].value.trim(),
               question: type === "text" ? f.elements[`w${k}_aq`].value.trim() : "",
-              maxChars: type === "text" ? Math.max(50, Math.min(5000, Number(v(`w${k}_amax`)) || 500)) : 0,
+              maxChars: type === "text" ? 500 : 0,
               accept: type === "file" ? v(`w${k}_accept`) : "", checklist: ckFromText(f.elements[`w${k}_check`].value)
             };
           })()

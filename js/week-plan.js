@@ -216,5 +216,5 @@ window.WeekPlan = (() => {
     return { weekly, changed };
   }
 
-  return { LIB, QUESTIONS, MAX_CHARS, suggest, apply, isGenericAssignment, isGenericContent, ACCEPT };
+  return { LIB, QUESTIONS, MAX_CHARS, TEXT_CK, suggest, apply, isGenericAssignment, isGenericContent, ACCEPT };
 })();

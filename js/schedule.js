@@ -43,17 +43,46 @@
       checklist: Array.isArray(a.checklist) ? a.checklist.filter((x) => x && x.text) : []
     };
   }
+  /* 제출 방식 규칙: 파일 제출 주차(course.assignFileWeeks, 기본 8 · 15주차)만 파일 제출,
+     나머지 주차는 모두 주제 질문에 500자 이내 글로 답하는 글쓰기 과제 */
+  const TEXT_MAX = 500;
+  function fileWeeks(course) {
+    const f = course && course.assignFileWeeks;
+    return Array.isArray(f) ? f.map(Number).filter((n) => n >= 1) : [8, 15];
+  }
+  function asText(base, course, k, plan, auto) {
+    if (base.type === "text") return { ...base, maxChars: Number(base.maxChars) || TEXT_MAX };
+    const topic = String((plan && plan.title) || "").trim();
+    const sug = window.WeekPlan ? WeekPlan.suggest(k, plan || {}, "text").assignment : null;
+    const question = String(base.question || "").trim()
+      || (!auto ? `‘${base.title}’ — 이번 주 「${topic || k + "주차 수업"}」 수업에서 배운 개념을 근거로, 이 주제에 대한 자신의 생각과 구체적인 사례를 정리하세요.` : "")
+      || (sug && sug.question)
+      || `이번 주 「${topic || k + "주차 수업"}」 수업에서 가장 중요하다고 생각하는 개념 하나를 고르고, 그 개념을 실제 상황에 적용한 예를 들어 설명하세요.`;
+    return {
+      ...base, type: "text", maxChars: TEXT_MAX, accept: "",
+      title: auto ? `${k}주차 주제 질문${topic ? ` — ${topic}` : ""}` : base.title,
+      question,
+      desc: `위 주제 질문에 대한 자신의 생각을 ${TEXT_MAX}자 이내의 글로 작성해 제출합니다. 이번 주 수업에서 다룬 개념을 근거로 사용하세요.`,
+      checklist: (window.WeekPlan && WeekPlan.TEXT_CK) || []
+    };
+  }
   function weekAssignment(course, k, plan) {
     const a = (plan && plan.assignment) || {};
     if (a.none) return null;
-    if (String(a.title || "").trim()) return { ...a, type: a.type === "text" ? "text" : "file", maxChars: a.type === "text" ? Number(a.maxChars) || 500 : 0, auto: false };
-    const d = weeklyDefaults(course);
-    if (!d.enabled) return null;
-    const topic = String((plan && plan.title) || "").trim();
-    const title = d.title
-      ? d.title.replace(/\{주차\}/g, String(k)).replace(/\{주제\}/g, topic).trim()
-      : `${k}주차 과제${topic ? ` — ${topic}` : ""}`;
-    return { type: "file", maxChars: 0, title, desc: d.desc || AW_DESC, accept: d.accept, checklist: d.checklist, due: a.due || "", auto: true };
+    let base, auto = false;
+    if (String(a.title || "").trim()) base = { ...a, checklist: Array.isArray(a.checklist) ? a.checklist : [], auto: false };
+    else {
+      const d = weeklyDefaults(course);
+      if (!d.enabled) return null;
+      const topic = String((plan && plan.title) || "").trim();
+      const title = d.title
+        ? d.title.replace(/\{주차\}/g, String(k)).replace(/\{주제\}/g, topic).trim()
+        : `${k}주차 과제${topic ? ` — ${topic}` : ""}`;
+      base = { type: "file", title, desc: d.desc || AW_DESC, accept: d.accept, checklist: d.checklist, due: a.due || "", auto: true };
+      auto = true;
+    }
+    if (fileWeeks(course).includes(k)) return { ...base, type: "file", maxChars: 0 };
+    return asText(base, course, k, plan, auto);
   }
 
   /* 주차 목록 생성: 학기 시작일 기준, 선택 요일마다 수업 */
@@ -327,5 +356,5 @@
     setTimeout(() => d.classList.remove("flash"), 1500);
   }
 
-  window.Sched = { weeklyDefaults, weekAssignment, DAYS, parseDate, ymd, at, fmtDate, fmtTime, fmtDateTime, remain, buildWeeks, currentWeek, sessionState, renderWeeks, renderCalendar, openWeek, tickCountdowns };
+  window.Sched = { weeklyDefaults, weekAssignment, fileWeeks, DAYS, parseDate, ymd, at, fmtDate, fmtTime, fmtDateTime, remain, buildWeeks, currentWeek, sessionState, renderWeeks, renderCalendar, openWeek, tickCountdowns };
 })();
