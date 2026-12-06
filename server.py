@@ -36,7 +36,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "5510"))
 LAN = "--lan" in sys.argv[1:]
-HOST = "0.0.0.0" if LAN else os.environ.get("HOST", "127.0.0.1")
+# 클라우드 배포(Railway 등): 플랫폼 프록시가 외부 요청을 넘겨주므로 0.0.0.0 에 열고,
+# 모든 요청이 "다른 기기"에서 오는 것으로 보이므로 퀴즈 전용 제한(_remote)은 끕니다.
+# 관리자 · 키 API 는 여전히 관리자 비밀번호 토큰이 있어야 합니다.
+CLOUD = "--cloud" in sys.argv[1:] or bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("CLOUD"))
+HOST = "0.0.0.0" if (LAN or CLOUD) else os.environ.get("HOST", "127.0.0.1")
 SECRET_DIR = Path.home() / ".cjh-course-platform"
 SECRET_FILE = SECRET_DIR / "secrets.json"
 GEN_DIR = ROOT / "assets" / "generated"
@@ -310,7 +314,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROOT), **kw)
 
     def _remote(self) -> bool:
-        """이 컴퓨터가 아닌 기기에서 온 요청인지 (--lan 일 때만 생길 수 있음)"""
+        """이 컴퓨터가 아닌 기기에서 온 요청인지 (--lan 일 때만 생길 수 있음, 클라우드 배포에서는 쓰지 않음)"""
+        if CLOUD:
+            return False
         ip = self.client_address[0]
         return not (ip.startswith("127.") or ip in ("::1", "::ffff:127.0.0.1"))
 
@@ -348,17 +354,25 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         return super().do_HEAD()
 
+    def _same_origin(self, origin: str) -> bool:
+        """요청을 보낸 페이지가 이 서버에서 내려간 페이지인지"""
+        local = (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}")
+        if CLOUD:   # 배포 주소(https://<서비스>.up.railway.app 등)는 Host 헤더로 확인
+            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", "")
+            return origin in local or origin in (f"https://{host}", f"http://{host}")
+        return origin in local
+
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         # 다른 사이트에서 몰래 호출하지 못하게 같은 출처만 허용
         origin = self.headers.get("Origin")
         if path == "/api/live/play":   # 학생 휴대폰(같은 Wi-Fi)에서 오는 퀴즈 응답 — 토큰 없이 공개
-            if origin and origin not in (f"http://{self.headers.get('Host', '')}", f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
+            if origin and not (origin == f"http://{self.headers.get('Host', '')}" or self._same_origin(origin)):
                 return self._json(403, {"error": "허용되지 않은 출처입니다."})
             return self._live_play()
         if self._remote():
             return self._json(403, {"error": "이 기기에서는 퀴즈 응답만 할 수 있습니다."})
-        if origin and origin not in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
+        if origin and not self._same_origin(origin):
             return self._json(403, {"error": "허용되지 않은 출처입니다."})
         if ebook_tools.proxy(self, "POST", path, require_admin=require_admin, get_key=get_key,
                              ApiError=ApiError, rate_limit=rate_limit):
@@ -415,7 +429,10 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     _load_sessions()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"로컬 서버: http://localhost:{PORT}  (키 저장 위치: {SECRET_FILE})")
+    if CLOUD:
+        print(f"클라우드 모드: {HOST}:{PORT} 에서 대기합니다. (키 저장 위치: {SECRET_FILE})", flush=True)
+    else:
+        print(f"로컬 서버: http://localhost:{PORT}  (키 저장 위치: {SECRET_FILE})", flush=True)
     if LAN:
         ips = live_quiz.lan_ips()
         print(f"실시간 퀴즈 LAN 모드: 학생은 같은 Wi-Fi 에서 http://{ips[0] if ips else '이-컴퓨터-IP'}:{PORT}/quiz.html 로 입장합니다.")

@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# 로컬 도구 설정
+.claude/
+
+# AI 이미지 생성 결과 (server.py 가 만듦)
+assets/generated/
+
+# 비밀 값 · 백업 (키는 사용자 폴더에 저장되지만 혹시 모를 실수 방지)
+.env
+secrets.json
+*.zip
+
+# OS · 편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
