@@ -70,6 +70,7 @@
           <div class="course-cta">
             <button type="button" class="btn btn-primary js-enroll">수강 신청</button>
             <a class="btn btn-ghost" href="#curriculum">커리큘럼 보기</a>
+            <button type="button" class="btn btn-ghost js-print" title="강의계획서를 인쇄하거나 PDF 로 저장">강의계획서 인쇄 · PDF</button>
           </div>
         </div>
         <div class="ch-art" aria-hidden="true">${window.Capsules ? Capsules.svg(c.cover || "", tint) : ""}</div>
@@ -215,6 +216,18 @@
   const enr = await DB.enrollmentOf(c.id);
   const enrolled = !!enr && enr.status === "approved";
   const pending = !!enr && enr.status === "pending";
+  // 강의계획서 인쇄: 접힌 주차 · 질문을 모두 펼쳐 인쇄하고 끝나면 원래대로
+  root.querySelectorAll(".js-print").forEach((b) => (b.onclick = () => window.print()));
+  if (!window.__syllabusPrint) {
+    window.__syllabusPrint = true;
+    let opened = [];
+    window.addEventListener("beforeprint", () => {
+      opened = [...document.querySelectorAll("main details:not([open])")];
+      opened.forEach((d) => (d.open = true));
+      document.querySelectorAll(".reveal").forEach((el) => el.classList.add("is-in"));
+    });
+    window.addEventListener("afterprint", () => { opened.forEach((d) => (d.open = false)); opened = []; });
+  }
   root.querySelectorAll(".js-enroll").forEach((b) => {
     if (enrolled) b.textContent = "내 강의실 입장";
     else if (pending) b.textContent = "승인 대기 중";

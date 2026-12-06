@@ -1,0 +1,338 @@
+/* ==========================================================
+   v3.0 학술형 테마 — 차분한 종이 바탕 · 남색 강조 · 세리프 제목 · 얇은 괘선
+   style.css 의 모든 이전 테마 층보다 뒤에 불러와 덮어씁니다(모든 페이지 공통).
+   · 장식(알약 띠 · 떠다니는 점 · 색 얼룩 · 이모지)을 걷어 내고 여백 · 위계 · 정렬로 세련됨을 만듭니다.
+   ========================================================== */
+:root {
+  --paper: #f7f6f2;
+  --paper-2: #efede6;
+  --card: #ffffff;
+  --ink: #17202c;
+  --ink-soft: #5a6270;
+  --ink-mute: #8a909b;
+  --line: #e2dfd6;
+  --line-strong: #cdc8bb;
+
+  --navy: #1f3a5f;
+  --navy-ink: #142844;
+  --navy-50: #eef2f7;
+  --navy-100: #dde5ef;
+  --gold: #9a7b3f;
+  --gold-50: #f6f1e6;
+  --green: #2f5d50;
+  --green-50: #ecf2ef;
+  --wine: #7a2e3a;
+  --wine-50: #f6ecee;
+  --blue: #3b5b8c;
+  --coral: #a23b3b;
+
+  /* 이전 층이 쓰는 변수 이름을 새 색으로 연결 */
+  --accent: var(--navy);
+  --accent-ink: var(--navy-ink);
+  --pink-50: #faf9f6;
+  --pink-100: #f1efe9;
+  --pink-200: #e2dfd6;
+  --pink-300: #cdc8bb;
+  --pink-500: var(--navy);
+  --violet-100: var(--navy-50);
+  --violet-200: var(--navy-100);
+  --violet-400: var(--ink-soft);
+  --violet-600: var(--navy);
+  --grad: var(--navy);
+
+  --radius-lg: 14px;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 1px 2px rgba(23, 32, 44, .04), 0 8px 24px -16px rgba(23, 32, 44, .18);
+  --shadow-soft: 0 1px 2px rgba(23, 32, 44, .05);
+  --shadow-lift: 0 2px 4px rgba(23, 32, 44, .05), 0 18px 40px -22px rgba(23, 32, 44, .28);
+  --serif: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+body { background: var(--paper); color: var(--ink); line-height: 1.75; font-feature-settings: "tnum" 0; }
+body::before { content: none !important; }
+::selection { background: var(--navy-100); color: var(--navy-ink); }
+a { color: var(--navy); text-underline-offset: .18em; }
+.muted { color: var(--ink-soft); }
+h1, h2, h3, h4 { color: var(--ink); }
+h1, h2, h3, .profile-name, .section-title, .brand-text strong, .sc-title, .course-title, .form-h { font-family: var(--serif); font-weight: 700; letter-spacing: -.015em; }
+
+/* 이모지 장식 걷어 내기 (제목 앞 · 카드 아이콘) */
+.t-emo, .dk-emo, .sc-fact .fi, .el-ic { display: none !important; }
+
+/* 접근성: 키보드 초점 · 본문 바로가기 */
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-radius: 4px; }
+.skip-link { position: fixed; left: 12px; top: -60px; z-index: 200; padding: 10px 16px; background: var(--navy); color: #fff; border-radius: var(--radius-sm); font-weight: 700; text-decoration: none; transition: top .2s; }
+.skip-link:focus { top: 12px; }
+
+/* ---------- 머리말 · 꼬리말 ---------- */
+.site-header { background: rgba(247, 246, 242, .9); border-bottom: 1px solid var(--line); box-shadow: none; }
+.site-header.is-scrolled { background: rgba(255, 255, 255, .94); border-color: var(--line); box-shadow: 0 1px 0 rgba(23, 32, 44, .02); }
+.brand-mark { background: var(--navy); border-radius: 8px; }
+.brand-text strong { font-size: 1.08rem; color: var(--ink); }
+.brand-text small { color: var(--gold); font-weight: 700; letter-spacing: .14em; font-size: .64rem; }
+.app-ver { border: 1px solid var(--line-strong); color: var(--ink-soft); background: transparent; border-radius: 999px; }
+.site-nav a, .site-nav .nav-drop-btn { font-weight: 600; font-size: .88rem; color: var(--ink-soft); border-radius: 6px; }
+.site-nav a:hover, .site-nav a.is-active, .site-nav .nav-drop-btn:hover { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--navy); border-radius: 0; }
+.site-nav a[href="admin.html"] { background: transparent; color: var(--navy); border: 1px solid var(--navy-100); border-radius: 999px; padding: 7px 16px; box-shadow: none; }
+.site-nav a[href="admin.html"]:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+.nav-drop-menu { border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow-lift); }
+
+.site-footer { background: #121a25; color: #b9c0ca; margin-top: 80px; border-top: 3px solid var(--gold); }
+.site-footer a { color: #fff; }
+.site-footer .muted { color: #8b94a1; }
+
+/* ---------- 제목 · 구획 ---------- */
+.section { padding: 84px 0; }
+.kicker { color: var(--gold); letter-spacing: .22em; font-size: .72rem; font-weight: 700; }
+.section-title { font-size: clamp(1.75rem, 3.2vw, 2.35rem); }
+.section-title::after { content: "" !important; display: block; width: 36px; height: 2px; background: var(--gold); margin: 16px auto 0; }
+.admin-main .section-title::after, .room-head .section-title::after { margin-left: 0; }
+.section-lead { color: var(--ink-soft); font-size: .96rem; }
+
+/* ---------- 버튼 · 배지 · 카드 · 입력 ---------- */
+.btn { border-radius: 8px; min-height: 46px; padding: 0 22px; font-weight: 700; font-size: .9rem; letter-spacing: -.005em; transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .18s; }
+.btn-sm { min-height: 34px; padding: 0 14px; font-size: .82rem; border-radius: 7px; }
+.btn:not(.btn-sm).btn-primary::before { content: none !important; }
+.btn:not(.btn-sm).btn-primary::after { content: "→"; font-weight: 400; transition: transform .2s var(--ease); }
+.btn:not(.btn-sm).btn-primary:hover::after { transform: translateX(3px); }
+.btn-primary { background: var(--navy); color: #fff; box-shadow: none; }
+.btn-primary:hover { background: var(--navy-ink); box-shadow: 0 8px 18px -12px rgba(20, 40, 68, .7); }
+.btn-primary:disabled { background: #a7adb6; }
+.btn-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line-strong); }
+.btn-ghost:hover { background: #fff; border-color: var(--navy); color: var(--navy); }
+.btn-danger { background: #fff; color: var(--coral); border: 1px solid #e7c9c9; border-radius: 8px; }
+.btn-danger:hover { background: #fbf2f2; }
+.btn-green { background: var(--green); }
+.link-btn { color: var(--navy); }
+
+.badge { border-radius: 4px; padding: 2px 9px; font-size: .72rem; font-weight: 700; letter-spacing: .01em; }
+.badge-pink { background: var(--gold-50); color: #7a5f2c; }
+.badge-violet { background: var(--navy-50); color: var(--navy); }
+.badge-gray { background: var(--pink-100); color: var(--ink-soft); }
+.badge-ok { background: var(--green-50); color: var(--green); }
+.badge-ebook { background: var(--navy-50); color: var(--blue); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); }
+.card-sm { border-radius: var(--radius); }
+
+input, select, textarea { border-radius: var(--radius-sm) !important; border-color: var(--line-strong); }
+.field input:focus, .field textarea:focus, .field select:focus, input:focus, textarea:focus, select:focus { border-color: var(--navy) !important; box-shadow: 0 0 0 3px var(--navy-50) !important; outline: none; }
+.switch input:checked + .track { background: var(--navy); }
+.hint-box { border-left-color: var(--gold); background: var(--gold-50); }
+
+/* 탭(관리자 하위 탭 · 강의실 탭 · 필터): 밑줄형 */
+.sub-tabs, .room-tabs { border-bottom: 1px solid var(--line); gap: 2px; }
+.sub-tabs button, .room-tabs button { background: transparent !important; border: 0 !important; border-radius: 0 !important; color: var(--ink-soft); font-weight: 600; padding: 10px 14px; box-shadow: none; position: relative; }
+.sub-tabs button:hover, .room-tabs button:hover { color: var(--ink); }
+.sub-tabs button[aria-selected="true"], .room-tabs button[aria-selected="true"] { color: var(--navy) !important; box-shadow: inset 0 -2px 0 var(--navy); }
+.sub-filter button { border-radius: 999px; }
+
+/* 표 */
+.table-wrap { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.tbl th { background: #faf9f6; color: var(--ink-soft); font-weight: 700; font-size: .8rem; letter-spacing: .02em; border-bottom: 1px solid var(--line); }
+.tbl td { border-color: #efede6; }
+.tbl tbody tr:hover td { background: #fbfaf7; }
+
+/* 통계 카드 */
+.stat-card { border: 1px solid var(--line); box-shadow: none; text-align: center; }
+.stat-card::before, .stat-card:nth-child(n)::before { content: none !important; }
+.stat-value { font-family: var(--serif); color: var(--navy) !important; font-size: 2.1rem; font-variant-numeric: lining-nums tabular-nums; }
+.stat-label { color: var(--ink-soft); font-size: .8rem; letter-spacing: .04em; }
+
+/* ---------- 대문 슬라이드 ---------- */
+.sc-frame { border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); background: #fff; }
+.sc-slide { background: var(--soft, #f4f2ed); }
+.sc-all, .sc-course { background: var(--soft, #f4f2ed); }
+.sc-slide::before { background: radial-gradient(closest-side, rgba(255,255,255,.9), rgba(255,255,255,0)); opacity: 1; }
+.sc-ghost { -webkit-text-stroke: 1px color-mix(in srgb, var(--tint) 22%, transparent); }
+.sc-chip { background: transparent; color: var(--tint); border: 1px solid color-mix(in srgb, var(--tint) 40%, transparent); border-radius: 4px; letter-spacing: .12em; font-size: .7rem; padding: 4px 10px; }
+.sc-kicker { color: var(--ink-soft); }
+.sc-title { font-size: clamp(2.2rem, 4.4vw, 3.6rem); line-height: 1.16; }
+.sc-sub { color: var(--ink-soft); }
+.sc-actions .btn-ghost { background: #fff; border: 1px solid var(--line-strong); }
+.sc-stats { border: 1px solid var(--line); border-radius: 10px; box-shadow: none; }
+.sc-stats b { font-family: var(--serif); color: var(--navy); }
+.sc-feats li { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.sc-feats em { background: transparent; color: var(--tint); border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); font-family: var(--serif); }
+.sc-orb { background: var(--navy); opacity: .08; }
+.sc-bar { display: none; }
+.sc-deck a { border-radius: 12px; border: 1px solid var(--line); border-top: 3px solid var(--tint); box-shadow: var(--shadow-lift); }
+.dk-top em { font-size: 1.6rem; }
+.dk-foot i { background: transparent; color: var(--tint); border: 1px solid color-mix(in srgb, var(--tint) 40%, transparent); }
+.sc-deck a:hover .dk-foot i { background: var(--tint); color: #fff; }
+.caps-emoji { font-family: var(--serif) !important; font-weight: 700; color: var(--tint); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-lift); font-size: clamp(1.8rem, 3.4vw, 2.6rem) !important; letter-spacing: -.02em; }
+.sc-fact { border-radius: 10px !important; border: 1px solid var(--line); box-shadow: var(--shadow-lift) !important; }
+.sc-arrow, .sc-play { border: 1px solid var(--line); box-shadow: none; }
+.sc-dots .fill { background: var(--navy); }
+.sc-dots button[aria-selected="true"] { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* 학술형 아치 그림 (showcase.js · course.js 가 그림) */
+.art-arch .arch-fill { fill: var(--tint, var(--navy)); opacity: .1; }
+.art-arch .arch-line { stroke: var(--tint, var(--navy)); stroke-width: 1.2; fill: none; opacity: .55; }
+.art-arch .arch-rule { stroke: var(--tint, var(--navy)); stroke-width: 1; opacity: .18; }
+.art-arch .arch-ring { stroke: var(--gold); stroke-width: 1; fill: none; opacity: .6; }
+.art-arch .arch-dot { fill: var(--gold); }
+.art-arch { animation: archIn 1s var(--ease) both; }
+@keyframes archIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 교과목 카드 ---------- */
+.course-card { border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: none; text-align: left; transition: transform .25s var(--ease), box-shadow .25s, border-color .25s; }
+.course-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lift); border-color: var(--line-strong); }
+.cc-art { height: 132px; border-radius: 10px; background: var(--paper-2) !important; margin: 10px 10px 0; }
+.cc-art i { width: 1px !important; height: 260px !important; background: var(--navy) !important; opacity: .18; border-radius: 0 !important; transform: rotate(0) !important; top: -20px !important; }
+.cc-art i:nth-child(1) { left: 20% !important; }
+.cc-art i:nth-child(2) { left: 40% !important; }
+.cc-art i:nth-child(3) { left: 60% !important; }
+.cc-art i:nth-child(4) { left: 80% !important; }
+.course-card:nth-child(3n+2) .cc-art i { background: var(--green) !important; }
+.course-card:nth-child(3n+3) .cc-art i { background: var(--wine) !important; }
+.cc-art::after { content: ""; position: absolute; left: 24px; bottom: 18px; width: 40px; height: 2px; background: var(--gold); }
+.course-card .cc-badges { justify-content: flex-start; }
+.course-card .cc-top { padding: 22px 24px 4px; }
+.course-card h3 { font-size: 1.22rem; line-height: 1.4; }
+.course-card .cc-body { align-items: flex-start; }
+.course-card .cc-meta { justify-content: flex-start; color: var(--ink-soft); }
+.course-card .cc-more { margin: 16px 0 0; padding: 0; background: transparent !important; color: var(--navy) !important; border-radius: 0; font-size: .86rem; border-bottom: 1px solid var(--navy-100); }
+
+/* 학습 로드맵 */
+.pw-tabs button { border-radius: 8px; box-shadow: none; border: 1px solid var(--line); }
+.pw-tabs button[aria-selected="true"] { background: var(--navy); border-color: var(--navy); }
+.pw-tabs button[aria-selected="true"] em { color: #d9c79f; }
+.pw-steps { border: 1px solid var(--line); box-shadow: none; border-radius: var(--radius-lg); }
+.pw-no, .pw-step:nth-child(n) .pw-no { background: var(--navy-50) !important; color: var(--navy) !important; font-family: var(--serif); }
+.pw-after .pw-no { background: var(--navy) !important; color: #fff !important; }
+
+/* 교수 소개 */
+.ph-dots { background-image: radial-gradient(var(--line-strong) 1.2px, transparent 1.4px); opacity: .7; }
+.ph-orb.o1 { background: var(--gold); }
+.ph-orb.o2 { background: var(--navy); opacity: .12; }
+.ph-orb.o3 { border-color: var(--gold); }
+.profile-photo img { box-shadow: var(--shadow-lift); border: 6px solid #fff; }
+.profile-affil { color: var(--gold); letter-spacing: .08em; }
+.chip, .chip:nth-child(odd), .chip:nth-child(even) { background: #fff; border: 1px solid var(--line); box-shadow: none; border-radius: 999px; }
+.chip::before, .chip:nth-child(n)::before { background: var(--navy) !important; width: 6px; height: 6px; }
+.bio-list li::before { background: var(--gold); }
+.contact-item { background: #fff; border: 1px solid var(--line); }
+
+/* ---------- 교과목 상세 ---------- */
+.course-hero::after { content: none; }
+.course-hero .breadcrumb a { color: var(--ink-soft); }
+.slide { border: 1px solid var(--line); box-shadow: none; }
+.slide::before, .slide:nth-child(n)::before { color: var(--gold) !important; font-family: var(--serif); }
+.slider-btn { border: 1px solid var(--line); box-shadow: none; }
+.dots button.is-active { background: var(--navy); }
+.info-card { border: 1px solid var(--line); box-shadow: none; }
+.info-card h3 .ic { display: none; }
+.info-card h3::before, .info-card:nth-child(n) h3::before { width: 3px !important; height: 18px !important; border-radius: 0 !important; background: var(--gold) !important; }
+.objective-list li::before { background: var(--navy-50); color: var(--navy); font-family: var(--serif); }
+.tag-list li { background: var(--paper); border: 1px solid var(--line); }
+.sched-list dt { color: var(--navy); }
+.week { border: 1px solid var(--line); box-shadow: none; }
+.week.flash { box-shadow: 0 0 0 3px var(--navy-100); }
+.week > summary::after { background: transparent; border: 1px solid var(--line-strong); }
+.week[open] > summary::after { background: var(--navy); border-color: var(--navy); }
+.curri .wk { background: var(--navy-50); color: var(--navy); border-radius: 4px; }
+.cal-cell { background: #fff; border: 1px solid #efede6; }
+.cal-cell.is-today .cal-d { background: var(--navy); }
+.cal-cell.is-selected { border-color: var(--navy); box-shadow: 0 0 0 3px var(--navy-50); }
+.cal-list li { border-left-color: var(--gold); }
+.faq details { border: 1px solid var(--line); box-shadow: none; }
+.faq summary::before { background: transparent; color: var(--gold); border: 1px solid var(--gold); font-family: var(--serif); }
+.faq summary::after { background: transparent; border: 1px solid var(--line-strong); }
+.faq details[open] summary::after { background: var(--navy); border-color: var(--navy); }
+.cta-band { background: var(--navy-ink); border-radius: var(--radius-lg); }
+.cta-band .btn-primary { background: #fff; color: var(--navy-ink); }
+.cta-band .btn-primary:hover { background: var(--gold-50); }
+.cb-pill { display: none; }
+.cta-band::before { content: ""; position: absolute; inset: 14px; border: 1px solid rgba(217, 199, 159, .35); border-radius: 10px; pointer-events: none; }
+
+/* ---------- 강의실 ---------- */
+.room-head { border-top: 3px solid var(--navy); }
+.tab-count { background: var(--wine) !important; }
+.new-dot { background: var(--wine); color: #fff; }
+.ebook-link { box-shadow: none; border: 1px solid var(--line); }
+.ebook-link i { background: var(--navy); }
+.ec-cover, .ebook-card:nth-child(n) .ec-cover { background: linear-gradient(160deg, var(--navy), var(--navy-ink)) !important; }
+.ebook-card:nth-child(3n+2) .ec-cover { background: linear-gradient(160deg, var(--green), #21443a) !important; }
+.ebook-card:nth-child(3n+3) .ec-cover { background: linear-gradient(160deg, var(--wine), #57202a) !important; }
+.ec-go { color: var(--navy); }
+
+/* 이번 주 요약 (classroom.js) */
+.wk-brief { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 14px 0 20px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: #fff; overflow: hidden; }
+.wk-brief > button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border-right: 1px solid var(--line); transition: background .15s; min-width: 0; }
+.wk-brief > button:last-child { border-right: 0; }
+.wk-brief > button:hover { background: #fbfaf7; }
+.wk-brief > button:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
+.wk-brief small { color: var(--ink-mute); font-size: .72rem; font-weight: 700; letter-spacing: .1em; }
+.wk-brief b { font-family: var(--serif); font-size: 1.02rem; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-brief span { font-size: .82rem; color: var(--ink-soft); }
+.wk-brief .is-warn b { color: var(--wine); }
+.wk-brief .is-ok b { color: var(--green); }
+@media (max-width: 760px) {
+  .wk-brief { grid-template-columns: 1fr 1fr; }
+  .wk-brief > button:nth-child(2) { border-right: 0; }
+  .wk-brief > button:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+}
+
+/* ---------- 관리자 ---------- */
+.admin-hero { border: 1px solid var(--line); box-shadow: none; border-top: 3px solid var(--navy); }
+.ah-pill, .admin-gate::after { display: none !important; }
+.admin-hero .admin-banner-actions { margin-right: 0; }
+.admin-side .card { border: 1px solid var(--line); box-shadow: none; }
+.admin-tabs button, .course-list button.item { border-radius: 8px; }
+.admin-tabs button::before, .admin-tabs button:nth-child(n)::before { background: var(--line-strong) !important; width: 6px; height: 6px; }
+.admin-tabs button:hover, .course-list button.item:hover { background: var(--paper); }
+.admin-tabs button.is-active, .course-list button.item.is-active { background: var(--navy); color: #fff; }
+.admin-tabs button.is-active::before { background: #d9c79f !important; }
+.course-list .slot-no, .course-list button.item:nth-child(n) .slot-no { background: var(--navy-50) !important; color: var(--navy) !important; font-family: var(--serif); }
+.course-list button.item.is-active .slot-no { background: #fff !important; color: var(--navy) !important; }
+.course-list button.item.is-active small { color: #c4cdd9; }
+.form-h::before { width: 3px; height: 16px; border-radius: 0; background: var(--gold); }
+.an-card { background: #faf9f6; border: 1px solid var(--line); }
+.admin-list li { border: 1px solid var(--line); box-shadow: none; }
+.steps li.is-done .step-no, .steps .step-no { font-family: var(--serif); }
+.steps li.is-done .step-no { background: var(--navy) !important; color: #fff !important; }
+.eb-app-bar { background: var(--navy-ink); }
+.eb-app-bar .btn-primary { background: #fff; color: var(--navy-ink); }
+.eb-dot { background: var(--gold); box-shadow: 16px 0 0 #d9c79f, 32px 0 0 #fff; }
+
+/* 실시간 퀴즈 결과 · 저장 목록 */
+.lq-res { border-color: var(--line); border-radius: var(--radius); }
+
+/* 토스트 · 맨 위로 · 모달 */
+.toast { background: var(--ink); border-radius: 8px; }
+.to-top { background: #fff; color: var(--navy); border: 1px solid var(--line); box-shadow: var(--shadow-soft); border-radius: 8px; }
+
+/* 움직임을 줄이고 싶은 사용자 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- 인쇄: 강의계획서 ---------- */
+@media print {
+  @page { margin: 16mm 14mm; }
+  body { background: #fff; color: #000; font-size: 10.5pt; line-height: 1.6; }
+  .site-header, .site-footer, .to-top, .mobile-cta, .course-cta, .ch-art, .slider-btn, .dots, .cta-band, .skip-link, .no-print, .toast, dialog, .modal, .popup, [class*="welcome"] { display: none !important; }
+  main { padding-top: 0; }
+  .section { padding: 14pt 0; break-inside: auto; }
+  .card, .info-card, .week, .slide, .stat-card { box-shadow: none !important; border: 1px solid #bbb !important; break-inside: avoid; }
+  .week-body { display: block !important; }
+  .week > summary::after { display: none; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+  a { color: #000; text-decoration: none; }
+  .course-hero .course-title { font-size: 22pt; }
+  .print-only { display: block !important; }
+}
+.print-only { display: none; }
+main:focus { outline: none; }
+
+/* 교과목 카드 그림: 큰 세리프 번호 + 세로 괘선 */
+.course-grid { counter-reset: cc; }
+.course-card { counter-increment: cc; }
+.cc-art::before { content: "0" counter(cc); position: absolute; right: 22px; bottom: 6px; font-family: var(--serif); font-weight: 700; font-size: 3.4rem; line-height: 1; color: var(--navy); opacity: .9; z-index: 1; }
+.course-card:nth-child(3n+2) .cc-art::before { color: var(--green); }
+.course-card:nth-child(3n+3) .cc-art::before { color: var(--wine); }
+.art-arch .arch-fill { opacity: .13; }
+.nav-login { background: var(--navy) !important; color: #fff !important; border-radius: 999px !important; box-shadow: none !important; }

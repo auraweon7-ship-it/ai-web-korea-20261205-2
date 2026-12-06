@@ -44,25 +44,29 @@
   /* ---- 사선 알약형 사진 띠 (참고 디자인) ----
      사진 한 장을 비스듬한 알약 모양 여러 개로 잘라 보여 줍니다. 사진이 없으면 색 띠로 채웁니다. */
   const PILLS = [[18, 150, 92, 210], [120, 62, 92, 318], [222, 14, 92, 392], [324, 96, 92, 268]];
-  const TINTS = ["#f5a524", "#149c74", "#2ba6de", "#f0582f"];
+  const TINTS = ["#1f3a5f", "#2f5d50", "#7a2e3a", "#8a6a2f"];   // 남색 · 짙은 녹색 · 와인 · 황토 (학술형)
   let capSeq = 0;
   function capsules(photo, tint) {
     const id = `cap${++capSeq}`;
     // clipPath 안에는 <g> 를 쓸 수 없으므로 알약마다 회전을 직접 줍니다
-    const rects = PILLS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" transform="rotate(38 220 220)"/>`).join("");
+    // 학술형: 대학 건물 창을 닮은 아치 + 원고지 괘선 + 금색 원 (사진이 있으면 아치 모양으로 잘라 보여 줌)
+    const ARCH = "M80 440 V210 A140 140 0 0 1 360 210 V440 Z";
+    const rules = Array.from({ length: 9 }, (_, i) => `<line class="arch-rule" x1="96" x2="344" y1="${226 + i * 24}" y2="${226 + i * 24}"/>`).join("");
     const body = photo
-      ? `<defs><clipPath id="${id}">${rects}</clipPath></defs>
-         <image href="${esc(photo)}" x="-30" y="-30" width="500" height="500" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
-      : `<g transform="rotate(38 220 220)"><g class="pill-fill">${PILLS.map(([x, y, w, h], i) => `<rect class="pill" style="--i:${i}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" fill="${i % 2 ? tint : TINTS[(TINTS.indexOf(tint) + i) % TINTS.length]}" opacity="${i % 2 ? 1 : .85}"/>`).join("")}</g></g>`;
-    return `<svg viewBox="-30 -30 500 500" class="art art-caps" aria-hidden="true">${body}
-      <circle class="fdot" cx="12" cy="400" r="9" fill="#2ba6de"/>
-      <circle class="fdot" cx="420" cy="300" r="10" fill="#f0582f" style="--d:1.2s"/>
-      <circle class="fdot" cx="40" cy="20" r="6" fill="#8cc63f" style="--d:.6s"/>
+      ? `<defs><clipPath id="${id}"><path d="${ARCH}"/></clipPath></defs>
+         <image href="${esc(photo)}" x="40" y="40" width="360" height="420" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+      : `<path class="arch-fill" d="${ARCH}"/>${rules}`;
+    return `<svg viewBox="-30 -30 500 500" class="art art-caps art-arch" style="--tint:${tint}" aria-hidden="true">
+      <circle class="arch-ring" cx="330" cy="120" r="92"/>
+      ${body}
+      <path class="arch-line" d="${ARCH}"/>
+      <path class="arch-line" d="M58 452 H382" />
+      <circle class="arch-dot" cx="330" cy="28" r="5"/>
     </svg>`;
   }
 
   /* ---- v1.4.0 슬라이드: 과목 색 무대 · 카드 덱 · 떠다니는 정보 카드 (교수 사진 없음) ---- */
-  const SOFT = ["#fff3df", "#e3f4ee", "#e2f2fb", "#fde8e1"];
+  const SOFT = ["#f1f3f7", "#eff3f1", "#f6f0f1", "#f5f1e8"];
   const emoji = (c) => (window.UI ? UI.courseEmoji(c) : "");
   const tintOf = (i) => TINTS[i % TINTS.length];
   const softOf = (i) => SOFT[i % SOFT.length];
@@ -79,7 +83,7 @@
       <span class="sc-ghost" aria-hidden="true">01</span>
       <div class="sc-text">
         <p class="sc-kicker"><span class="sc-chip">${esc(cfg.profile.name)} ${esc(cfg.profile.position)}</span><span>개설 교과목 ${courses.length}개</span></p>
-        <h2 class="sc-title"><span class="t-emo" aria-hidden="true">✨</span>세 교과목,<br>하나의 배움</h2>
+        <h2 class="sc-title">${courses.length === 3 ? "세" : courses.length} 교과목,<br>하나의 배움</h2>
         <p class="sc-sub">${esc(cfg.profile.tagline || "")}</p>
         <div class="sc-actions">
           <a class="btn btn-primary" href="#courses">교과목 둘러보기</a>
@@ -133,7 +137,7 @@
       <div class="sc-art sc-art-course">
         <div class="caps-wrap" style="--tint:${t}">
           ${capsules(c.cover || "", t)}
-          ${c.cover ? "" : `<div class="caps-emoji" aria-hidden="true">${esc((c.emoji) || (window.UI ? UI.courseEmoji(c).replace(/<[^>]+>/g, "") : "📘"))}</div>`}
+          ${c.cover ? "" : `<div class="caps-emoji" aria-hidden="true">${pad(i + 1)}</div>`}
         </div>
         ${facts.map((f, k) => `<div class="sc-fact f${k + 1}" style="--k:${k}"><span class="fi" aria-hidden="true">${f[0]}</span><span><b>${esc(f[1])}</b><small>${esc(f[2])}</small></span></div>`).join("")}
       </div>`;
@@ -149,7 +153,7 @@
       <div class="container">
         <div class="sc-frame">
           <div class="sc-track">
-            ${slides.map((s, i) => `<article class="sc-slide sc-${i === 0 ? "all" : "course"}" style="--tint:${i ? tintOf(i - 1) : TINTS[0]};--soft:${i ? softOf(i - 1) : "#fff7ea"}" role="group" aria-roledescription="슬라이드" aria-label="${i + 1} / ${slides.length}: ${esc(labels[i])}" ${i ? 'aria-hidden="true"' : ""}>${s}</article>`).join("")}
+            ${slides.map((s, i) => `<article class="sc-slide sc-${i === 0 ? "all" : "course"}" style="--tint:${i ? tintOf(i - 1) : TINTS[0]};--soft:${i ? softOf(i - 1) : "#f4f2ed"}" role="group" aria-roledescription="슬라이드" aria-label="${i + 1} / ${slides.length}: ${esc(labels[i])}" ${i ? 'aria-hidden="true"' : ""}>${s}</article>`).join("")}
           </div>
           <div class="sc-nav">
             <button type="button" class="sc-arrow prev" aria-label="이전 슬라이드"></button>

@@ -2,7 +2,7 @@
 (function () {
   // 웹앱 버전 — 수정할 때마다 올립니다 (기록: CHANGELOG.md)
   //   MAJOR: 구조가 크게 바뀜 · MINOR: 기능 · 디자인 추가 · PATCH: 오류 수정 · 문구 수정
-  const APP_VERSION = "2.2.1";
+  const APP_VERSION = "3.0.0";
   window.APP_VERSION = APP_VERSION;
   function esc(s) {
     return String(s == null ? "" : s)
@@ -45,6 +45,15 @@
   function renderHeader(cfg, active) {
     const el = document.getElementById("site-header");
     if (!el) return;
+    // 본문 바로가기 (키보드 사용자용, Tab 첫 번째)
+    const main = document.querySelector("main");
+    if (main && !document.querySelector(".skip-link")) {
+      if (!main.id) main.id = "main";
+      main.setAttribute("tabindex", "-1");
+      const sk = document.createElement("a");
+      sk.className = "skip-link"; sk.href = `#${main.id}`; sk.textContent = "본문 바로가기";
+      document.body.prepend(sk);
+    }
     const courses = Store.publicCourses(cfg);
     const courseLinks = courses
       .map((c) => `<a href="course.html?id=${encodeURIComponent(c.id)}" class="${active === c.id ? "is-active" : ""}">${esc(c.title)}</a>`)

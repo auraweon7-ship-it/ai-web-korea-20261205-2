@@ -81,6 +81,7 @@
       <h1 class="course-title" style="font-size:clamp(1.4rem,3.6vw,2rem)">${UI.courseEmoji(c)}${esc(c.title)}</h1>
       <p class="muted" style="margin:0">${esc(user.name)}님 · ${o.days.map((d) => Sched.DAYS[d]).join("·")}요일 ${esc(o.startTime)}–${esc(o.endTime)}${o.place ? " · " + esc(o.place) : ""}</p>
     </div>
+    <div class="wk-brief" id="wk-brief" aria-label="이번 주 요약"></div>
     <div class="room-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-controls="tab-panel">${l}<span class="tab-count" data-count="${k}"></span></button>`).join("")}</div>
     <div id="tab-panel" role="tabpanel"></div>`);
 
@@ -97,6 +98,7 @@
     panel.innerHTML = `<div class="card card-sm"><p class="muted" style="margin:0">불러오는 중…</p></div>`;
     try { await VIEWS[tab](); } catch (e) { console.error(e); panel.innerHTML = `<div class="card card-sm"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
     counts();
+    brief().catch((e) => console.warn(e));
   }
   document.querySelectorAll(".room-tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
 
@@ -110,6 +112,37 @@
     set("notice", unread);
     set("assign", todo);
     set("attend", openNow ? "!" : "");
+  }
+
+  // ---------- 이번 주 요약: 주차 · 다음 수업 · 이번 주 과제 · 새 공지 (누르면 해당 탭) ----------
+  async function brief() {
+    const box = document.getElementById("wk-brief");
+    if (!box) return;
+    const [read, subs, att] = await Promise.all([DB.readNotices(c.id), DB.mySubmissions(c.id), DB.myAttendance(c.id)]);
+    const now = new Date();
+    const weeks = Sched.buildWeeks(c);
+    const k = Sched.currentWeek(weeks, now);
+    const w = weeks.find((x) => x.week === k) || weeks[0];
+    const sessions = weeks.flatMap((x) => x.sessions).filter((x) => !x.cancelled);
+    const next = sessions.find((x) => x.end >= now);
+    const live = next && Sched.sessionState(next, o, now) === "open";
+    const checked = live && att.some((a) => a.date === next.date);
+    // 아직 내지 않은 과제 중 마감이 가장 가까운 것
+    const pending = weeks.filter((x) => x.assignment && !subs.some((sb) => sb.week === x.week) && x.assignment.dueAt && (x.assignment.dueAt > now || o.allowLate))
+      .sort((a, b) => a.assignment.dueAt - b.assignment.dueAt)[0];
+    const unread = (c.notices || []).filter((n) => !read.includes(n.id));
+    const fmt = (d) => `${d.getMonth() + 1}/${d.getDate()}(${Sched.DAYS[d.getDay()]}) ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const cell = (tab, label, main, sub, cls = "") => `<button type="button" data-go="${tab}" class="${cls}"><small>${label}</small><b>${esc(main)}</b><span>${esc(sub)}</span></button>`;
+    box.innerHTML = [
+      cell("calendar", "이번 주", w ? `${w.week}주차${w.title ? ` · ${w.title}` : ""}` : "-", `전체 ${weeks.length}주 중`),
+      cell("attend", live ? "지금 수업 중" : "다음 수업", next ? (live ? (checked ? "출석 완료" : "출석 체크하기") : fmt(next.start)) : "일정 없음",
+        next ? `${next.week ? next.week + "주차 · " : ""}${o.place || ""}` : "", live ? (checked ? "is-ok" : "is-warn") : ""),
+      cell("assign", "가장 가까운 과제", pending ? `${pending.week}주차 · ${pending.assignment.type === "text" ? "글쓰기 500자" : "파일 제출"}` : "남은 과제 없음",
+        pending ? `마감 ${fmt(pending.assignment.dueAt)} · ${Sched.remain(pending.assignment.dueAt, now).text}` : "모두 제출했습니다",
+        pending ? (Sched.remain(pending.assignment.dueAt, now).urgent || Sched.remain(pending.assignment.dueAt, now).over ? "is-warn" : "") : "is-ok"),
+      cell("notice", "새 공지", unread.length ? `${unread.length}건` : "없음", unread[0] ? unread[0].title : "모든 공지를 읽었습니다", unread.length ? "is-warn" : "")
+    ].join("");
+    box.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => show(b.dataset.go)));
   }
 
   // ---------- 공지 ----------

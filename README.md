@@ -3,7 +3,7 @@
 교수자 소개, 교과목 안내, 수강 관리, 과제 AI 채점, 실시간 퀴즈를 한곳에서 운영하는 **대학 강의용 웹앱**입니다.
 빌드 과정 없이 HTML · CSS · JavaScript 로 동작하고, 교수자 컴퓨터에서 `python server.py` 하나로 실행합니다.
 
-![version](https://img.shields.io/badge/version-2.2.1-ff7aa8)
+![version](https://img.shields.io/badge/version-3.0.0-1f3a5f)
 ![python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![no build](https://img.shields.io/badge/build-none-8a7dff)
 ![Claude](https://img.shields.io/badge/AI-Claude%20API-d97757)
