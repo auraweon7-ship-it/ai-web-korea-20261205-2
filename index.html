@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f4f6">
+  <title>박정원 교수 강의 플랫폼</title>
+  <meta name="description" content="한국외국어대학교 중국언어문화학부 박정원 교수의 프로필과 개설 교과목 안내">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main>
+    <!-- 대문 슬라이드: 개설 교과목 소개 + 교과목별 특징 -->
+    <section class="showcase" id="showcase" aria-roledescription="carousel" aria-label="개설 교과목 소개 슬라이드"></section>
+
+    <!-- 개설 교과목 -->
+    <section class="section" id="courses">
+      <div class="container reveal">
+        <p class="kicker">Courses</p>
+        <h2 class="section-title"><span class="t-emo" aria-hidden="true">📚</span>개설 교과목</h2>
+        <p class="section-lead">교과목을 선택하면 강의 목표, 일정, 수업 방식, 커리큘럼을 확인하고 수강 신청할 수 있습니다.</p>
+        <div id="course-area"></div>
+      </div>
+    </section>
+
+    <!-- 학습 로드맵: 사전 학습 · 강의 정보 · 수강 후 경쟁력 -->
+    <section class="section pathway" id="pathway" hidden>
+      <div class="container reveal">
+        <p class="kicker">Learning Path</p>
+        <h2 class="section-title"><span class="t-emo" aria-hidden="true">🧭</span>수강 전부터 수강 후까지</h2>
+        <p class="section-lead">무엇을 준비하고, 어떻게 배우며, 수강을 마치면 어떤 경쟁력이 남는지 교과목별로 확인하세요.</p>
+        <div class="pw-tabs" role="tablist" aria-label="교과목 선택"></div>
+        <div class="pw-body" id="pw-panel" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <!-- 교수자 프로필 -->
+    <section class="hero" id="about">
+      <div class="container">
+        <div class="card profile-card reveal">
+          <div class="profile-photo"><span class="ph-dots" aria-hidden="true"></span><img id="p-photo" src="assets/profile-placeholder.svg" alt=""><span class="ph-orb o1" aria-hidden="true"></span><span class="ph-orb o2" aria-hidden="true"></span><span class="ph-orb o3" aria-hidden="true"></span></div>
+          <div>
+            <p class="kicker kicker-left">About</p>
+            <div class="profile-affil" id="p-affil"></div>
+            <h1 class="profile-name" id="p-name"></h1>
+            <p class="profile-tagline" id="p-tagline"></p>
+            <p class="profile-intro" id="p-intro"></p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#courses">개설 교과목 보기</a>
+              <a class="btn btn-ghost" href="#contact">연락처</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 연구·교육 분야 -->
+    <section class="section" id="fields">
+      <div class="container reveal">
+        <p class="kicker">Research &amp; Teaching</p>
+        <h2 class="section-title"><span class="t-emo" aria-hidden="true">🔬</span>주요 연구 · 교육 분야</h2>
+        <ul class="chips" id="p-fields"></ul>
+      </div>
+    </section>
+
+    <!-- 학력 · 주요 경력 -->
+    <section class="section" id="bio" hidden>
+      <div class="container reveal">
+        <p class="kicker">Profile</p>
+        <h2 class="section-title"><span class="t-emo" aria-hidden="true">🎓</span>학력 · 주요 경력</h2>
+        <div class="bio-grid">
+          <div class="card"><h3 class="bio-h">학력</h3><ul class="bio-list" id="p-edu"></ul></div>
+          <div class="card"><h3 class="bio-h">주요 경력</h3><ul class="bio-list" id="p-career"></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 연락처 -->
+    <section class="section" id="contact">
+      <div class="container reveal">
+        <p class="kicker">Contact</p>
+        <h2 class="section-title"><span class="t-emo" aria-hidden="true">✉️</span>연락처</h2>
+        <div class="card">
+          <dl class="contact-grid" id="p-contact"></dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <script src="js/origin.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/showcase.js"></script>
+  <script src="js/pathway.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

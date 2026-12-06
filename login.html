@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>로그인</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+  <main>
+    <section class="section">
+      <div class="container container-xs">
+        <div class="card">
+          <div style="text-align:center;margin-bottom:18px">
+            <span class="brand-mark" style="margin:0 auto 10px;width:52px;height:52px;font-size:1.4rem" aria-hidden="true"></span>
+            <h1 style="font-size:1.5rem;margin:0"><span class="t-emo" aria-hidden="true">🔑</span>수강생 로그인</h1>
+            <p class="muted" style="margin:4px 0 0">내 강의실에서 공지·출석·과제를 확인하세요.</p>
+          </div>
+          <form id="lf" class="form-grid" style="grid-template-columns:1fr" novalidate>
+            <div class="field">
+              <label for="f-id">학번 또는 이메일</label>
+              <input id="f-id" name="id" type="text" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label for="f-pw">비밀번호</label>
+              <input id="f-pw" name="pw" type="password" autocomplete="current-password" required>
+            </div>
+            <p class="err" id="l-err" role="alert"></p>
+            <button class="btn btn-primary" type="submit" style="width:100%">로그인</button>
+          </form>
+          <p class="muted" style="text-align:center;font-size:.9rem;margin:18px 0 0">계정이 없나요? <a href="signup.html"><b>회원가입</b></a> 후 관리자 승인이 나면 로그인할 수 있습니다.<br><a href="index.html#courses">개설 교과목 보기</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="site-footer" class="site-footer"></footer>
+
+  <script src="js/origin.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      await DB.init();
+      const cfg = await Store.load();
+      UI.renderHeader(cfg, "login");
+      UI.renderFooter(cfg);
+      const next = UI.safeNext(UI.qs("next"), "classroom.html");
+      if (DB.currentUser()) location.replace(next);
+      const f = document.getElementById("lf");
+      const err = document.getElementById("l-err");
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err.textContent = "";
+        if (!f.id.value.trim() || !f.pw.value) { err.textContent = "학번(이메일)과 비밀번호를 모두 입력해 주세요."; return; }
+        try {
+          const u = await DB.login(f.id.value, f.pw.value);
+          UI.toast(`${u.name}님, 환영합니다.`);
+          setTimeout(() => location.replace(next), 400);
+        } catch (ex) {
+          err.textContent = ex.message;
+          f.pw.value = "";
+          f.pw.focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
